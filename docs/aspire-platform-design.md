@@ -95,6 +95,12 @@ interface IPlatformPersistenceAnnotation : IResourceAnnotation {
 
 The SQL Server and PostgreSQL annotations also implement the internal `IRelationalPlatformPersistenceAnnotation`, which adds the connection's default schema (`dbo` / `public`). Instances that use one of them accept the per-instance database settings described in [Database schema and message body storage](#database-schema-and-message-body-storage); RavenDB-backed instances reject them. The marker keeps that distinction out of the RavenDB types.
 
+`WithPersistencePostgreSql(database, settings => ...)` can also configure token authentication through `PostgreSqlPersistenceSettings` (`TokenAuthentication` = `AzureEntraId` or `AwsRdsIam`, `Username`, `TokenScope`). The annotation then projects `DATABASE_CONNECTIONSTRING` as the database resource followed by `;Username=...;Token Authentication=...` (and `;Token Scope=...`), which ServiceControl reads and removes before connecting. It's a persistence setting rather than an instance setting because every instance that shares the database connects as the same role:
+
+- `Username` is an `IExpressionValue`, so it can be a parameter or a deployment output such as `AzureUserAssignedIdentityResource.PrincipalName`. It is inserted unquoted, because quoting only works on a resolved value.
+- On Azure Container Apps, Aspire gives each container app its own managed identity and registers it as a PostgreSQL Entra administrator under the identity's name, which would give the error and audit instances different roles. Giving them a shared user-assigned identity (`AddAzureUserAssignedIdentity` / `WithAzureUserAssignedIdentity`) and using its principal name as `Username` avoids that without this package depending on `Aspire.Hosting.Azure`. Aspire also sets `AZURE_CLIENT_ID` and `AZURE_TOKEN_CREDENTIALS` on the container apps, which the default Azure credential chain uses.
+- The database resource itself, not its connection string expression, is the first value of the expression, so publishing environments still see the instances referencing the database.
+
 A ServiceControl instance receives persistence in two steps:
 
 1. The component's `WithPersistence(persistence)` extension validates that `persistence` is a registered platform persistence (via `ParticularPlatformResource.TryGetPersistenceConfig`), then attaches a `WaitAnnotation` (`WaitUntilHealthy`), a dashboard relationship, and a copy of the matching `IPlatformPersistenceAnnotation`.
@@ -321,7 +327,7 @@ The Error instance can additionally receive opt-in env vars from caller-chained 
 
 Error and audit instances backed by SQL Server or PostgreSQL additionally receive (see [Database schema and message body storage](#database-schema-and-message-body-storage)):
 
-- `STORAGETYPE` (`SQLServer` / `PostgreSQL`) + `DATABASE_CONNECTIONSTRING` from the persistence annotation. The images set `StorageType=RavenDB`; ServiceControl reads the uppercase name first, so it takes precedence.
+- `STORAGETYPE` (`SQLServer` / `PostgreSQL`) + `DATABASE_CONNECTIONSTRING` from the persistence annotation. The images set `StorageType=RavenDB`; ServiceControl reads the uppercase name first, so it takes precedence. With PostgreSQL token authentication, the connection string also carries `Username`, `Token Authentication` and optionally `Token Scope`.
 - `WithDatabaseSchema(schema)` → `DATABASE_SCHEMA`
 - `MESSAGEBODY_STORAGETYPE` and the provider's settings: `MESSAGEBODY_FILESYSTEM_STORAGEPATH` (default, plus a volume), `MESSAGEBODY_AZURE_CONNECTIONSTRING` or `..._SERVICEURI` + `..._MANAGEDIDENTITYCLIENTID` + `..._CONTAINERNAME`, or `MESSAGEBODY_S3_BUCKETNAME` + `..._KEYPREFIX` + `..._REGION` + `..._SERVICEURL` + `..._ACCESSKEYID` + `..._SECRETACCESSKEY` (optional ones only when supplied)
 

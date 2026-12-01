@@ -71,6 +71,30 @@ platform.AddDefaultComponents();
 
 SQL Server needs Full-Text Search installed, which the `mcr.microsoft.com/mssql/server` images don't include.
 
+PostgreSQL can authenticate with a token from Microsoft Entra ID (Azure Database for PostgreSQL) or AWS IAM (Amazon RDS and Aurora) instead of a password. On Azure Container Apps, give the Error and Audit instances a shared user-assigned identity, so that they connect as the same database role:
+
+```csharp
+var identity = builder.AddAzureUserAssignedIdentity("servicecontrol-identity");
+var serviceControlDb = builder.AddAzurePostgresFlexibleServer("postgres").AddDatabase("servicecontrol");
+
+var platform = builder
+    .AddParticularPlatform("particular")
+    .WithTransportAzureServiceBus(asb)
+    .WithPersistencePostgreSql(serviceControlDb, settings =>
+    {
+        settings.TokenAuthentication = PostgreSqlTokenAuthentication.AzureEntraId; // or AwsRdsIam
+        settings.Username = identity.Resource.PrincipalName; // a parameter, or ReferenceExpression.Create($"role-name")
+    });
+
+var error = platform.AddServiceControlErrorInstance("error", serviceControlDb)
+    .WithAzureUserAssignedIdentity(identity);
+
+platform.AddServiceControlAuditInstance("audit", error, serviceControlDb)
+    .WithAzureUserAssignedIdentity(identity);
+```
+
+When the database runs locally as a container with a password (for example with `RunAsContainer()`), only set token authentication in publish mode.
+
 ## How to Test Locally
 
 The tests in `src/Particular.Aspire.Hosting.ServicePlatform.UnitTests` are approval tests that exercise the Aspire `publish` operation and verify the generated manifest. They do not start any runtime services, so no databases, message brokers, or containers need to be running on the host machine.

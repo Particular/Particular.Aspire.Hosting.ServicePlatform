@@ -85,16 +85,40 @@ public static class ParticularServicePlatformPersistenceExtensions
         /// https://docs.particular.net/servicecontrol/storage/postgresql/
         /// </remarks>
         /// <param name="persistence">The connection string resource for the database, for example from <c>AddPostgres().AddDatabase()</c> or <c>AddConnectionString</c>.</param>
+        /// <param name="configure">Callback for configuring token authentication. See <see cref="PostgreSqlPersistenceSettings"/>.</param>
         /// <returns>The configured platform resource</returns>
         /// <exception cref="ArgumentNullException">Thrown if persistence is null</exception>
+        /// <exception cref="ArgumentException">Thrown if <see cref="PostgreSqlPersistenceSettings.Username"/> or <see cref="PostgreSqlPersistenceSettings.TokenScope"/> is set without the token authentication method it applies to.</exception>
         public IResourceBuilder<ParticularPlatformResource> WithPersistencePostgreSql<TConnection>(
-            IResourceBuilder<TConnection> persistence)
+            IResourceBuilder<TConnection> persistence,
+            Action<PostgreSqlPersistenceSettings>? configure = null)
             where TConnection : IResourceWithConnectionString
         {
             ArgumentNullException.ThrowIfNull(persistence);
 
+            var settings = new PostgreSqlPersistenceSettings();
+            configure?.Invoke(settings);
+
+            if (settings.TokenAuthentication is null && (settings.Username is not null || settings.TokenScope is not null))
+            {
+                throw new ArgumentException(
+                    $"{nameof(PostgreSqlPersistenceSettings.Username)} and {nameof(PostgreSqlPersistenceSettings.TokenScope)} only apply to token authentication. Set {nameof(PostgreSqlPersistenceSettings.TokenAuthentication)}, or put the user name in the connection string.",
+                    nameof(configure));
+            }
+
+            if (settings.TokenScope is not null && settings.TokenAuthentication != PostgreSqlTokenAuthentication.AzureEntraId)
+            {
+                throw new ArgumentException(
+                    $"{nameof(PostgreSqlPersistenceSettings.TokenScope)} only applies to {nameof(PostgreSqlTokenAuthentication)}.{nameof(PostgreSqlTokenAuthentication.AzureEntraId)}.",
+                    nameof(configure));
+            }
+
             return platform
-                .WithAnnotation(new PostgreSqlPlatformPersistenceAnnotation(persistence.Resource))
+                .WithAnnotation(new PostgreSqlPlatformPersistenceAnnotation(
+                    persistence.Resource,
+                    settings.TokenAuthentication,
+                    settings.Username,
+                    settings.TokenScope))
                 .WithRelationship(persistence.Resource, "Persistence");
         }
     }

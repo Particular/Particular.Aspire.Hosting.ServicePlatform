@@ -88,7 +88,7 @@ namespace Aspire.Hosting
                 where TConnection : Aspire.Hosting.ApplicationModel.IResourceWithConnectionString { }
             public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> WithPersistenceSqlServer<TConnection>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TConnection> persistence)
                 where TConnection : Aspire.Hosting.ApplicationModel.IResourceWithConnectionString { }
-            public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> WithPersistencePostgreSql<TConnection>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TConnection> persistence)
+            public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> WithPersistencePostgreSql<TConnection>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TConnection> persistence, System.Action<Particular.Aspire.Hosting.ServicePlatform.Persistence.PostgreSqlPersistenceSettings>? configure = null)
                 where TConnection : Aspire.Hosting.ApplicationModel.IResourceWithConnectionString { }
         }
     }
@@ -140,6 +140,18 @@ namespace Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage
 }
 namespace Particular.Aspire.Hosting.ServicePlatform.Persistence
 {
+    public sealed class PostgreSqlPersistenceSettings
+    {
+        public PostgreSqlPersistenceSettings() { }
+        public Particular.Aspire.Hosting.ServicePlatform.Persistence.PostgreSqlTokenAuthentication? TokenAuthentication { get; set; }
+        public string? TokenScope { get; set; }
+        public Aspire.Hosting.ApplicationModel.IExpressionValue? Username { get; set; }
+    }
+    public enum PostgreSqlTokenAuthentication
+    {
+        AzureEntraId = 0,
+        AwsRdsIam = 1,
+    }
     public sealed class RavenDbPlatformPersistenceResource : Aspire.Hosting.ApplicationModel.ContainerResource, Aspire.Hosting.ApplicationModel.IExpressionValue, Aspire.Hosting.ApplicationModel.IManifestExpressionProvider, Aspire.Hosting.ApplicationModel.IResource, Aspire.Hosting.ApplicationModel.IResourceWithConnectionString, Aspire.Hosting.ApplicationModel.IValueProvider, Aspire.Hosting.ApplicationModel.IValueWithReferences
     {
         public Aspire.Hosting.ApplicationModel.ReferenceExpression ConnectionStringExpression { get; }
