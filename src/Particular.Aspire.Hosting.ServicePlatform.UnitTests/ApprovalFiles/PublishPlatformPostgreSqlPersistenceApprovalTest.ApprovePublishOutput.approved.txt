@@ -1,0 +1,171 @@
+File: .env
+==
+# Parameter blob-client-id
+BLOB_CLIENT_ID=
+
+# Parameter blob-service-uri
+BLOB_SERVICE_URI=
+
+# Parameter particular-license
+PARTICULAR_LICENSE=
+
+# Parameter s3-access-key
+S3_ACCESS_KEY=
+
+# Parameter s3-secret-key
+S3_SECRET_KEY=
+
+
+==
+File: docker-compose.yaml
+==
+services:
+  compose-dashboard:
+    image: "mcr.microsoft.com/aspire/nightly/dashboard:17.0"
+    environment:
+      ASPIRE_DASHBOARD_TELEMETRY_OPTOUT: "true"
+    ports:
+      - "18888"
+    expose:
+      - "18889"
+      - "18890"
+    networks:
+      - "aspire"
+    restart: "always"
+  particular-error:
+    image: "particular/servicecontrol:latest"
+    command:
+      - "--setup-and-run"
+    environment:
+      STORAGETYPE: "PostgreSQL"
+      DATABASE_CONNECTIONSTRING: "Name=servicecontrol-db"
+      REMOTEINSTANCES: "[{\"api_uri\": \"http://particular-audit-one:44444\"},{\"api_uri\": \"http://particular-audit-two:44444\"},{\"api_uri\": \"http://particular-audit-three:44444\"},{\"api_uri\": \"http://particular-audit-four:44444\"}]"
+      PARTICULARSOFTWARE_LICENSE: "${PARTICULAR_LICENSE}"
+      TRANSPORTTYPE: "NetStandardAzureServiceBus"
+      CONNECTIONSTRING: "Name=transport-connection"
+      SERVICEBUS_ERRORQUEUE: "error"
+      DATABASE_SCHEMA: "errors"
+      MESSAGEBODY_STORAGETYPE: "AzureBlob"
+      MESSAGEBODY_AZURE_CONTAINERNAME: "servicecontrol-db-errors-bodies"
+      MESSAGEBODY_AZURE_SERVICEURI: "${BLOB_SERVICE_URI}"
+      MESSAGEBODY_AZURE_MANAGEDIDENTITYCLIENTID: "${BLOB_CLIENT_ID}"
+    expose:
+      - "33333"
+    networks:
+      - "aspire"
+  particular-audit-one:
+    image: "particular/servicecontrol-audit:latest"
+    command:
+      - "--setup-and-run"
+    environment:
+      STORAGETYPE: "PostgreSQL"
+      DATABASE_CONNECTIONSTRING: "Name=servicecontrol-db"
+      PARTICULARSOFTWARE_LICENSE: "${PARTICULAR_LICENSE}"
+      TRANSPORTTYPE: "NetStandardAzureServiceBus"
+      CONNECTIONSTRING: "Name=transport-connection"
+      SERVICEBUS_AUDITQUEUE: "audit"
+      MESSAGEBODY_STORAGETYPE: "FileSystem"
+      MESSAGEBODY_FILESYSTEM_STORAGEPATH: "/home/app/bodies"
+    expose:
+      - "44444"
+    volumes:
+      - type: "volume"
+        target: "/home/app"
+        source: "testhost-4c08e69fe7-servicecontrol-db-sc-audit-bodies"
+        read_only: false
+    networks:
+      - "aspire"
+  particular-audit-two:
+    image: "particular/servicecontrol-audit:latest"
+    command:
+      - "--setup-and-run"
+    environment:
+      STORAGETYPE: "PostgreSQL"
+      DATABASE_CONNECTIONSTRING: "Name=servicecontrol-db"
+      PARTICULARSOFTWARE_LICENSE: "${PARTICULAR_LICENSE}"
+      TRANSPORTTYPE: "NetStandardAzureServiceBus"
+      CONNECTIONSTRING: "Name=transport-connection"
+      SERVICEBUS_AUDITQUEUE: "audit"
+      MESSAGEBODY_STORAGETYPE: "FileSystem"
+      MESSAGEBODY_FILESYSTEM_STORAGEPATH: "/home/app/bodies"
+    expose:
+      - "44444"
+    volumes:
+      - type: "volume"
+        target: "/home/app"
+        source: "testhost-4c08e69fe7-servicecontrol-db-sc-audit-bodies"
+        read_only: false
+    networks:
+      - "aspire"
+  particular-audit-three:
+    image: "particular/servicecontrol-audit:latest"
+    command:
+      - "--setup-and-run"
+    environment:
+      STORAGETYPE: "PostgreSQL"
+      DATABASE_CONNECTIONSTRING: "Name=servicecontrol-db"
+      PARTICULARSOFTWARE_LICENSE: "${PARTICULAR_LICENSE}"
+      TRANSPORTTYPE: "NetStandardAzureServiceBus"
+      CONNECTIONSTRING: "Name=transport-connection"
+      SERVICEBUS_AUDITQUEUE: "audit"
+      DATABASE_SCHEMA: "Audit_Three"
+      MESSAGEBODY_STORAGETYPE: "S3"
+      MESSAGEBODY_S3_BUCKETNAME: "bodies-bucket"
+      MESSAGEBODY_S3_KEYPREFIX: "servicecontrol-db-audit-three-bodies/"
+      MESSAGEBODY_S3_REGION: "eu-west-1"
+      MESSAGEBODY_S3_SERVICEURL: "http://localstack:4566"
+      MESSAGEBODY_S3_ACCESSKEYID: "${S3_ACCESS_KEY}"
+      MESSAGEBODY_S3_SECRETACCESSKEY: "${S3_SECRET_KEY}"
+    expose:
+      - "44444"
+    networks:
+      - "aspire"
+  particular-audit-four:
+    image: "particular/servicecontrol-audit:latest"
+    command:
+      - "--setup-and-run"
+    environment:
+      STORAGETYPE: "PostgreSQL"
+      DATABASE_CONNECTIONSTRING: "Name=servicecontrol-db"
+      PARTICULARSOFTWARE_LICENSE: "${PARTICULAR_LICENSE}"
+      TRANSPORTTYPE: "NetStandardAzureServiceBus"
+      CONNECTIONSTRING: "Name=transport-connection"
+      SERVICEBUS_AUDITQUEUE: "audit"
+      DATABASE_SCHEMA: "audit_four"
+      MESSAGEBODY_STORAGETYPE: "AzureBlob"
+      MESSAGEBODY_AZURE_CONTAINERNAME: "custom-container"
+      MESSAGEBODY_AZURE_CONNECTIONSTRING: "Name=blobs"
+    expose:
+      - "44444"
+    networks:
+      - "aspire"
+  particular-monitoring:
+    image: "particular/servicecontrol-monitoring:latest"
+    command:
+      - "--setup-and-run"
+    environment:
+      PARTICULARSOFTWARE_LICENSE: "${PARTICULAR_LICENSE}"
+      TRANSPORTTYPE: "NetStandardAzureServiceBus"
+      CONNECTIONSTRING: "Name=transport-connection"
+    expose:
+      - "33633"
+    networks:
+      - "aspire"
+  particular-servicepulse:
+    image: "particular/servicepulse:latest"
+    environment:
+      SERVICECONTROL_URL: "http://particular-error:33333"
+      MONITORING_URL: "http://particular-monitoring:33633"
+      PARTICULARSOFTWARE_LICENSE: "${PARTICULAR_LICENSE}"
+    expose:
+      - "9090"
+    networks:
+      - "aspire"
+networks:
+  aspire:
+    driver: "bridge"
+volumes:
+  testhost-4c08e69fe7-servicecontrol-db-sc-audit-bodies:
+    driver: "local"
+
+==

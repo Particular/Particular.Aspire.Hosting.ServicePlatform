@@ -49,6 +49,28 @@ builder
     .AddDefaultComponents();
 ```
 
+ServiceControl can also store its data in an existing SQL Server or PostgreSQL database. The Error and Audit instances can share the database; each uses its own schema and stores message bodies on its own volume unless configured otherwise:
+
+```csharp
+var serviceControlDb = builder.AddConnectionString("servicecontrol-db");
+var blobServiceUri = builder.AddParameter("blob-service-uri");
+
+var platform = builder
+    .AddParticularPlatform("particular")
+    .WithTransportAzureServiceBus(asb)
+    .WithPersistenceSqlServer(serviceControlDb); // or .WithPersistencePostgreSql(...)
+
+var error = platform.AddServiceControlErrorInstance("error", serviceControlDb)
+    .WithMessageBodyStorage(MessageBodyStorageAzureBlob.FromServiceUri(blobServiceUri.Resource));
+
+platform.AddServiceControlAuditInstance("audit", error, serviceControlDb)
+    .WithDatabaseSchema("audit");
+
+platform.AddDefaultComponents();
+```
+
+SQL Server needs Full-Text Search installed, which the `mcr.microsoft.com/mssql/server` images don't include.
+
 ## How to Test Locally
 
 The tests in `src/Particular.Aspire.Hosting.ServicePlatform.UnitTests` are approval tests that exercise the Aspire `publish` operation and verify the generated manifest. They do not start any runtime services, so no databases, message brokers, or containers need to be running on the host machine.

@@ -52,5 +52,50 @@ public static class ParticularServicePlatformPersistenceExtensions
                 .WithAnnotation(new RavenDbPlatformPersistenceAnnotation(persistence.Resource))
                 .WithRelationship(persistence.Resource, "Persistence");
         }
+
+        /// <summary>
+        /// Attach an existing SQL Server database to the platform resource as persistence for ServiceControl Error and Audit instances.
+        /// </summary>
+        /// <remarks>
+        /// The database must exist, and the SQL Server must have Full-Text Search installed.
+        /// Each instance that uses it stores message bodies outside the database: on a volume by default,
+        /// or in the location set with <c>WithMessageBodyStorage</c>.
+        /// https://docs.particular.net/servicecontrol/storage/sqlserver/
+        /// </remarks>
+        /// <param name="persistence">The connection string resource for the database, for example from <c>AddConnectionString</c> or <c>AddAzureSqlServer().AddDatabase()</c>.</param>
+        /// <returns>The configured platform resource</returns>
+        /// <exception cref="ArgumentNullException">Thrown if persistence is null</exception>
+        public IResourceBuilder<ParticularPlatformResource> WithPersistenceSqlServer<TConnection>(
+            IResourceBuilder<TConnection> persistence)
+            where TConnection : IResourceWithConnectionString
+        {
+            ArgumentNullException.ThrowIfNull(persistence);
+
+            return platform
+                .WithAnnotation(new SqlServerPlatformPersistenceAnnotation(persistence.Resource))
+                .WithRelationship(persistence.Resource, "Persistence");
+        }
+
+        /// <summary>
+        /// Attach an existing PostgreSQL database to the platform resource as persistence for ServiceControl Error and Audit instances.
+        /// </summary>
+        /// <remarks>
+        /// The database must exist. Each instance that uses it stores message bodies outside the database: on a volume by default,
+        /// or in the location set with <c>WithMessageBodyStorage</c>.
+        /// https://docs.particular.net/servicecontrol/storage/postgresql/
+        /// </remarks>
+        /// <param name="persistence">The connection string resource for the database, for example from <c>AddPostgres().AddDatabase()</c> or <c>AddConnectionString</c>.</param>
+        /// <returns>The configured platform resource</returns>
+        /// <exception cref="ArgumentNullException">Thrown if persistence is null</exception>
+        public IResourceBuilder<ParticularPlatformResource> WithPersistencePostgreSql<TConnection>(
+            IResourceBuilder<TConnection> persistence)
+            where TConnection : IResourceWithConnectionString
+        {
+            ArgumentNullException.ThrowIfNull(persistence);
+
+            return platform
+                .WithAnnotation(new PostgreSqlPlatformPersistenceAnnotation(persistence.Resource))
+                .WithRelationship(persistence.Resource, "Persistence");
+        }
     }
 }

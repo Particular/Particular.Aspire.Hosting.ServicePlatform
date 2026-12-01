@@ -17,6 +17,28 @@ static class PlatformEnvironment
         public const string AuditQueue = "SERVICEBUS_AUDITQUEUE";
         public const string RemoteInstances = "REMOTEINSTANCES";
 
+        // The Error and Audit instances read these without their namespace prefix, so the same names configure both.
+        // The uppercase names take precedence over the mixed-case defaults the images set, such as StorageType=RavenDB.
+        public const string StorageType = "STORAGETYPE";
+        public const string DatabaseConnectionString = "DATABASE_CONNECTIONSTRING";
+        public const string DatabaseSchema = "DATABASE_SCHEMA";
+
+        public static class MessageBody
+        {
+            public const string StorageType = "MESSAGEBODY_STORAGETYPE";
+            public const string FileSystemStoragePath = "MESSAGEBODY_FILESYSTEM_STORAGEPATH";
+            public const string AzureConnectionString = "MESSAGEBODY_AZURE_CONNECTIONSTRING";
+            public const string AzureServiceUri = "MESSAGEBODY_AZURE_SERVICEURI";
+            public const string AzureManagedIdentityClientId = "MESSAGEBODY_AZURE_MANAGEDIDENTITYCLIENTID";
+            public const string AzureContainerName = "MESSAGEBODY_AZURE_CONTAINERNAME";
+            public const string S3BucketName = "MESSAGEBODY_S3_BUCKETNAME";
+            public const string S3KeyPrefix = "MESSAGEBODY_S3_KEYPREFIX";
+            public const string S3Region = "MESSAGEBODY_S3_REGION";
+            public const string S3ServiceUrl = "MESSAGEBODY_S3_SERVICEURL";
+            public const string S3AccessKeyId = "MESSAGEBODY_S3_ACCESSKEYID";
+            public const string S3SecretAccessKey = "MESSAGEBODY_S3_SECRETACCESSKEY";
+        }
+
         public static class LicensingComponent
         {
             public const string ServiceControlThroughputDataQueue = "LICENSINGCOMPONENT_SERVICECONTROLTHROUGHPUTDATAQUEUE";

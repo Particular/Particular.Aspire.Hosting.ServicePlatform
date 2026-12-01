@@ -122,7 +122,7 @@ public static class ParticularPlatformExtensions
             ArgumentNullException.ThrowIfNull(persistence);
             if (!platform.Resource.TryGetPersistenceConfig(persistence.Resource, out _))
             {
-                throw new ArgumentException($"Persistence resource must be a persistence (e.g platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceRavenDb)})", nameof(persistence));
+                throw new ArgumentException($"Persistence resource must be a persistence (e.g platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceRavenDb)}, platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceSqlServer)} or platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistencePostgreSql)})", nameof(persistence));
             }
 
             var audit = platform.ApplicationBuilder
@@ -135,6 +135,7 @@ public static class ParticularPlatformExtensions
                     url.DisplayText = "ServiceControl Audit";
                 })
                 .WithRunModeArgs()
+                .WithStorageSettings()
                 .WithHttpHealthCheck("api/configuration", endpointName: ServiceControlAuditInstanceResource.HttpEndpointName);
 
             serviceControl.WithRemoteInstance(audit);
@@ -157,7 +158,7 @@ public static class ParticularPlatformExtensions
             ArgumentNullException.ThrowIfNull(persistence);
             if (!platform.Resource.TryGetPersistenceConfig(persistence.Resource, out _))
             {
-                throw new ArgumentException($"Persistence resource must be a persistence (e.g platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceRavenDb)})", nameof(persistence));
+                throw new ArgumentException($"Persistence resource must be a persistence (e.g platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceRavenDb)}, platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceSqlServer)} or platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistencePostgreSql)})", nameof(persistence));
             }
 
             var errorInstance = platform.ApplicationBuilder
@@ -170,6 +171,7 @@ public static class ParticularPlatformExtensions
                     url.DisplayText = "ServiceControl Error";
                 })
                 .WithRunModeArgs()
+                .WithStorageSettings()
                 .WithHttpHealthCheck("api/configuration", endpointName: ServiceControlErrorInstanceResource.HttpEndpointName);
             return errorInstance
                 .WithLicense(platform)

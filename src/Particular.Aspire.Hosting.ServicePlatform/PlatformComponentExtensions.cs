@@ -1,7 +1,9 @@
 namespace Aspire.Hosting;
 
 using System;
+using System.Threading.Tasks;
 using Aspire.Hosting.ApplicationModel;
+using Particular.Aspire.Hosting.ServicePlatform.Persistence;
 using Particular.Aspire.Hosting.ServicePlatform.Platform;
 
 static class PlatformComponentExtensions
@@ -25,6 +27,28 @@ static class PlatformComponentExtensions
                 .WithAnnotation(new WaitAnnotation(persistence.Resource, WaitType.WaitUntilHealthy) { WaitBehavior = WaitBehavior.WaitOnResourceUnavailable })
                 .WithRelationship(persistence.Resource, "Persistence")
                 .WithAnnotation(persistenceConfig);
+        }
+    }
+
+    extension<T>(IResourceBuilder<T> resource)
+        where T : ContainerResource, IPlatformComponent, IResourceWithParent<ParticularPlatformResource>
+    {
+        /// <summary>
+        /// Applies the instance's database schema and message body storage before the application starts or is published,
+        /// once the persistence, the schema and the other instances are all known. See <see cref="InstanceStorageSettings"/>.
+        /// </summary>
+        /// <remarks>
+        /// Subscribed while the application is built, so it runs before the eventing subscribers of publishing environments,
+        /// such as Azure Container Apps, read the volumes and environment variables in their own BeforeStartEvent handlers.
+        /// </remarks>
+        internal IResourceBuilder<T> WithStorageSettings()
+        {
+            resource.ApplicationBuilder.Eventing.Subscribe<BeforeStartEvent>((evt, _) =>
+            {
+                InstanceStorageSettings.Apply(resource, evt.Model);
+                return Task.CompletedTask;
+            });
+            return resource;
         }
     }
 
