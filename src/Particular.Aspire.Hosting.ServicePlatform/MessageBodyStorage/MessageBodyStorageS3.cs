@@ -64,7 +64,7 @@ public sealed class MessageBodyStorageS3 : IMessageBodyStorageProvider
     {
         ArgumentNullException.ThrowIfNull(instance);
 
-        var prefix = keyPrefix ?? $"{InstanceStore.Resolve(instance.Resource).Name}-bodies/";
+        var prefix = keyPrefix ?? DefaultKeyPrefix(InstanceStore.Resolve(instance.Resource));
 
         instance
             .WithEnvironment(PlatformEnvironment.ServiceControl.MessageBody.StorageType, "S3")
@@ -88,4 +88,10 @@ public sealed class MessageBodyStorageS3 : IMessageBodyStorageProvider
                 .WithEnvironment(PlatformEnvironment.ServiceControl.MessageBody.S3SecretAccessKey, secretAccessKey);
         }
     }
+
+    // Identifies where the bodies of a store go, so the locations of instances can be compared without resolving any values
+    internal string Location(InstanceStore store) =>
+        $"s3:{serviceUrl?.ValueExpression}:{bucketName.ValueExpression}:{keyPrefix ?? DefaultKeyPrefix(store)}";
+
+    static string DefaultKeyPrefix(InstanceStore store) => $"{store.Name}-bodies/";
 }

@@ -11,6 +11,7 @@ using global::Aspire.Hosting.Eventing;
 using global::Aspire.Hosting.Lifecycle;
 using Licensing;
 using Microsoft.Extensions.Logging;
+using Persistence;
 
 //Validates the platform topology at startup and displays an unhealthy state if no children are defined.
 //This also means the dashboard shows the platform as Starting with an error message instead of Running with missing children, which is more intuitive for users and easier to troubleshoot.
@@ -21,11 +22,15 @@ sealed class PlatformTopologyEventingSubscriber(
     ILogger<PlatformTopologyEventingSubscriber> logger)
     : IDistributedApplicationEventingSubscriber
 {
+    bool isPublishMode;
+
     public Task SubscribeAsync(
         IDistributedApplicationEventing eventing,
         DistributedApplicationExecutionContext executionContext,
         CancellationToken cancellationToken = default)
     {
+        isPublishMode = executionContext.IsPublishMode;
+
         eventing.Subscribe<BeforeStartEvent>(OnBeforeStart);
         eventing.Subscribe<ResourceReadyEvent>(OnResourceReady);
         eventing.Subscribe<ResourceStoppedEvent>(OnResourceStopped);
@@ -49,6 +54,7 @@ sealed class PlatformTopologyEventingSubscriber(
 
         await ValidateTopology(platform, children, cancellationToken).ConfigureAwait(false);
         ValidateContainerImageVersionAlignment(platform, children);
+        MessageBodyStorageValidation.Validate(model, platform, isPublishMode, logger);
         await ValidateLicense(platform, cancellationToken).ConfigureAwait(false);
 
         readinessState.Register(platform, children.Count);

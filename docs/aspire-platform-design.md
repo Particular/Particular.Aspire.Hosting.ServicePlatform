@@ -154,6 +154,12 @@ For the same reason, setup runs once per store, from the first audit instance. A
 
 Validation at the same point throws when a schema or message body storage is set on an instance that doesn't use SQL Server or PostgreSQL, and when an error and an audit instance resolve to the same store (ServiceControl doesn't support that; audit instances can share a store).
 
+`PlatformTopologyEventingSubscriber` also logs warnings at `BeforeStartEvent` (`MessageBodyStorageValidation`) for combinations that start but lose message bodies. They're warnings rather than errors because whether a volume is shared depends on where the platform is deployed:
+
+- Audit instances that share a store but have different body locations: the error instance only queries one of them, so it can't read the bodies the others ingest.
+- Audit instances that share a store and use `MessageBodyStorageFileSystem`, when publishing to anything other than Docker Compose. Containers only share a named volume on one Docker host, which covers running locally and Docker Compose; on Azure Container Apps each container app gets its own share. `Aspire.Hosting.Docker` isn't referenced, so its compute environment is recognized by type name; if that ever changes, the warning appears more often, not less.
+- Instances in different stores with the same body location, given explicitly or derived from schema names that only differ in case and punctuation (`audit_one` / `audit-one`). Locations are compared through each provider's internal `Location(store)`, built from the names and manifest expressions without resolving any values; providers implemented elsewhere aren't compared.
+
 ### Adding new transports or persistence types
 
 **Do not extend or subclass base platform annotation/resource types for new integrations.**

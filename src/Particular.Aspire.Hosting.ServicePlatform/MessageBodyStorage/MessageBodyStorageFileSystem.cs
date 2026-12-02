@@ -25,6 +25,11 @@ public sealed class MessageBodyStorageFileSystem(string? volumeName = null) : IM
 
     internal bool HasExplicitLocation => volumeName is not null;
 
+    // Identifies where the bodies of a store go, so the locations of instances can be compared. A generated volume name starts
+    // with the application's name, so it can't be the same as an explicit one.
+    internal string Location(InstanceStore store) =>
+        volumeName is not null ? $"volume:{volumeName}" : $"generated-volume:{store.Name}";
+
     /// <inheritdoc />
     public void ApplyTo(IResourceBuilder<ContainerResource> instance)
     {

@@ -70,7 +70,7 @@ platform.AddDefaultComponents();
 
 To [scale out audit ingestion](https://docs.particular.net/servicecontrol/audit-instances/scaling-out-ingestion), add several Audit instances with the same database and schema. Only the first of them is registered as a remote instance of the Error instance, so ServicePulse doesn't show each audit message more than once. The first one also runs setup; the others run without setup and start after it, unless their run mode is set with `WithRunMode`.
 
-Audit instances that share a database and schema also share their message bodies, so they need a location they can all reach. Azure Blob Storage and S3 work everywhere. A volume only works where the containers share it, such as with Docker Compose; on Azure Container Apps, each container app gets its own file share.
+Audit instances that share a database and schema also share their message bodies, so they need a location they can all reach. Azure Blob Storage and S3 work everywhere. A volume only works where the containers share it, such as with Docker Compose; on Azure Container Apps, each container app gets its own file share. The AppHost logs a warning when it finds a combination like that, when instances that share a schema store their bodies in different locations, or when instances in different schemas share one.
 
 SQL Server needs Full-Text Search installed, which the `mcr.microsoft.com/mssql/server` images don't include.
 

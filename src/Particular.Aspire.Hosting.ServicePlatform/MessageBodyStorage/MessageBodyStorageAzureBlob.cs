@@ -37,6 +37,10 @@ public sealed class MessageBodyStorageAzureBlob : IMessageBodyStorageProvider
 
     internal bool HasExplicitLocation => containerName is not null;
 
+    // Identifies where the bodies of a store go, so the locations of instances can be compared without resolving any values
+    internal string Location(InstanceStore store) =>
+        $"azure-blob:{(connectionString ?? serviceUri)?.ValueExpression}:{containerName ?? DefaultContainerName(store)}";
+
     /// <summary>
     /// Stores message bodies in Azure Blob Storage, authenticating with a connection string that contains a shared key or a SAS token.
     /// </summary>
