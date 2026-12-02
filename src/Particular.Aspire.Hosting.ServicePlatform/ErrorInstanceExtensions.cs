@@ -19,6 +19,8 @@ public static class ErrorInstanceExtensions
         /// </summary>
         /// <param name="persistence">The persistence resource to use, previously registered via a platform persistence extension.</param>
         /// <returns>The error instance resource builder for chaining.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="persistence"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="persistence"/> isn't a persistence of the platform.</exception>
         public IResourceBuilder<ServiceControlErrorInstanceResource> WithPersistence(IResourceBuilder<IResource> persistence)
             => errorInstance.WithPersistenceAnnotation(persistence);
 
@@ -57,38 +59,54 @@ public static class ErrorInstanceExtensions
         /// </summary>
         /// <param name="instance">The audit instance to register as a remote instance.</param>
         /// <returns>The error instance resource builder for chaining.</returns>
-        public IResourceBuilder<ServiceControlErrorInstanceResource> WithRemoteInstance(IResourceBuilder<ServiceControlAuditInstanceResource> instance) =>
-            errorInstance
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="instance"/> is null.</exception>
+        public IResourceBuilder<ServiceControlErrorInstanceResource> WithRemoteInstance(IResourceBuilder<ServiceControlAuditInstanceResource> instance)
+        {
+            ArgumentNullException.ThrowIfNull(instance);
+            return errorInstance
                 .WithAnnotation(new RemoteInstanceAnnotation(
                     instance.Resource,
                     ReferenceExpression.Create($"{instance.Resource.GetEndpoint(ServiceControlAuditInstanceResource.HttpEndpointName)}")))
                 .WithRelationship(instance.Resource, "Remote instance");
+        }
 
         /// <summary>
         /// Sets the name of the queue used for throughput data reporting.
         /// </summary>
         /// <param name="queueName">The name of the throughput data queue.</param>
         /// <returns>The error instance resource builder for chaining.</returns>
-        public IResourceBuilder<ServiceControlErrorInstanceResource> WithThroughputQueue(string queueName) =>
-            errorInstance
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="queueName"/> is null.</exception>
+        public IResourceBuilder<ServiceControlErrorInstanceResource> WithThroughputQueue(string queueName)
+        {
+            ArgumentNullException.ThrowIfNull(queueName);
+            return errorInstance
                 .WithAnnotation(new ThroughputQueueAnnotation(queueName))
                 .WithEnvironment(PlatformEnvironment.ServiceControl.LicensingComponent.ServiceControlThroughputDataQueue, queueName);
+        }
 
         /// <summary>
         /// Sets the name of the error queue that this instance will consume messages from.
         /// </summary>
         /// <param name="queueName">The name of the error queue.</param>
         /// <returns>The error instance resource builder for chaining.</returns>
-        public IResourceBuilder<ServiceControlErrorInstanceResource> WithErrorQueueName(string queueName) =>
-            errorInstance.WithEnvironment(PlatformEnvironment.ServiceControl.ErrorQueue, queueName);
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="queueName"/> is null.</exception>
+        public IResourceBuilder<ServiceControlErrorInstanceResource> WithErrorQueueName(string queueName)
+        {
+            ArgumentNullException.ThrowIfNull(queueName);
+            return errorInstance.WithEnvironment(PlatformEnvironment.ServiceControl.ErrorQueue, queueName);
+        }
 
         /// <summary>
         /// Sets the name of the error queue that this instance will consume messages from.
         /// </summary>
         /// <param name="queueName">The name of the error queue.</param>
         /// <returns>The error instance resource builder for chaining.</returns>
-        public IResourceBuilder<ServiceControlErrorInstanceResource> WithErrorQueueName<T>(T queueName) where T : IManifestExpressionProvider, IValueProvider =>
-            errorInstance.WithEnvironment(PlatformEnvironment.ServiceControl.ErrorQueue, queueName);
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="queueName"/> is null.</exception>
+        public IResourceBuilder<ServiceControlErrorInstanceResource> WithErrorQueueName<T>(T queueName) where T : IManifestExpressionProvider, IValueProvider
+        {
+            ArgumentNullException.ThrowIfNull(queueName);
+            return errorInstance.WithEnvironment(PlatformEnvironment.ServiceControl.ErrorQueue, queueName);
+        }
 
         /// <summary>
         /// Sets the run mode for this error instance, controlling whether the container performs setup,

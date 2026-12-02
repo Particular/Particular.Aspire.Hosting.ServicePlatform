@@ -1,6 +1,8 @@
 namespace Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage;
 
 using System;
+using System.Security.Cryptography;
+using System.Text;
 using global::Aspire.Hosting;
 using global::Aspire.Hosting.ApplicationModel;
 using Persistence;
@@ -17,6 +19,7 @@ public sealed class MessageBodyStorageAzureBlob : IMessageBodyStorageProvider
 {
     // Azure Blob container names are at most 63 characters long
     const int MaxContainerNameLength = 63;
+    const int HashLength = 8;
 
     readonly IExpressionValue? connectionString;
     readonly IExpressionValue? serviceUri;
@@ -26,47 +29,71 @@ public sealed class MessageBodyStorageAzureBlob : IMessageBodyStorageProvider
     MessageBodyStorageAzureBlob(
         IExpressionValue? connectionString,
         IExpressionValue? serviceUri,
-        IExpressionValue? managedIdentityClientId,
-        string? containerName)
+        MessageBodyStorageAzureBlobSettings settings)
     {
         this.connectionString = connectionString;
         this.serviceUri = serviceUri;
-        this.managedIdentityClientId = managedIdentityClientId;
-        this.containerName = containerName;
+        managedIdentityClientId = settings.ManagedIdentityClientId;
+        containerName = settings.ContainerName;
     }
 
     /// <summary>
     /// Stores message bodies in Azure Blob Storage, authenticating with a connection string that contains a shared key or a SAS token.
     /// </summary>
     /// <param name="connectionString">The storage account connection string.</param>
-    /// <param name="containerName">The container name. When not provided, the name is derived from the persistence resource and the schema.</param>
+    /// <param name="configure">Callback for configuring the container. See <see cref="MessageBodyStorageAzureBlobSettings"/>.</param>
     /// <returns>The message body storage provider.</returns>
     /// <exception cref="ArgumentNullException">Thrown if <paramref name="connectionString"/> is null.</exception>
-    public static MessageBodyStorageAzureBlob FromConnectionString(IExpressionValue connectionString, string? containerName = null)
+    /// <exception cref="ArgumentException">Thrown if <see cref="MessageBodyStorageAzureBlobSettings.ContainerName"/> is empty or white space, or <see cref="MessageBodyStorageAzureBlobSettings.ManagedIdentityClientId"/> is set.</exception>
+    public static MessageBodyStorageAzureBlob FromConnectionString(
+        IExpressionValue connectionString,
+        Action<MessageBodyStorageAzureBlobSettings>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(connectionString);
-        return new MessageBodyStorageAzureBlob(connectionString, null, null, containerName);
+
+        var settings = Configure(configure);
+        if (settings.ManagedIdentityClientId is not null)
+        {
+            throw new ArgumentException(
+                $"{nameof(MessageBodyStorageAzureBlobSettings.ManagedIdentityClientId)} only applies to {nameof(FromServiceUri)}. The connection string authenticates on its own.",
+                nameof(configure));
+        }
+
+        return new MessageBodyStorageAzureBlob(connectionString, null, settings);
     }
 
     /// <summary>
     /// Stores message bodies in Azure Blob Storage, authenticating with a managed identity or another credential from the default Azure credential chain.
     /// </summary>
     /// <param name="serviceUri">The blob service URI, for example <c>https://myaccount.blob.core.windows.net/</c>.</param>
-    /// <param name="managedIdentityClientId">The client ID of a user-assigned managed identity. When not provided, the default Azure credential chain is used.</param>
-    /// <param name="containerName">The container name. When not provided, the name is derived from the persistence resource and the schema.</param>
+    /// <param name="configure">Callback for configuring the container and the managed identity. See <see cref="MessageBodyStorageAzureBlobSettings"/>.</param>
     /// <returns>The message body storage provider.</returns>
     /// <exception cref="ArgumentNullException">Thrown if <paramref name="serviceUri"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown if <see cref="MessageBodyStorageAzureBlobSettings.ContainerName"/> is empty or white space.</exception>
     public static MessageBodyStorageAzureBlob FromServiceUri(
         IExpressionValue serviceUri,
-        IExpressionValue? managedIdentityClientId = null,
-        string? containerName = null)
+        Action<MessageBodyStorageAzureBlobSettings>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(serviceUri);
-        return new MessageBodyStorageAzureBlob(null, serviceUri, managedIdentityClientId, containerName);
+        return new MessageBodyStorageAzureBlob(null, serviceUri, Configure(configure));
     }
 
-    /// <inheritdoc />
-    public void ApplyTo(IResourceBuilder<ContainerResource> instance)
+    static MessageBodyStorageAzureBlobSettings Configure(Action<MessageBodyStorageAzureBlobSettings>? configure)
+    {
+        var settings = new MessageBodyStorageAzureBlobSettings();
+        configure?.Invoke(settings);
+
+        if (settings.ContainerName is not null && string.IsNullOrWhiteSpace(settings.ContainerName))
+        {
+            throw new ArgumentException(
+                $"{nameof(MessageBodyStorageAzureBlobSettings.ContainerName)} can't be empty. Leave it out to derive the name from the persistence resource and the schema.",
+                nameof(configure));
+        }
+
+        return settings;
+    }
+
+    void IMessageBodyStorageProvider.ApplyTo(IResourceBuilder<ContainerResource> instance)
     {
         ArgumentNullException.ThrowIfNull(instance);
 
@@ -92,11 +119,19 @@ public sealed class MessageBodyStorageAzureBlob : IMessageBodyStorageProvider
         }
     }
 
+    string? IMessageBodyStorageProvider.DerivedLocation(InstanceStore store) =>
+        containerName is null ? DefaultContainerName(store) : null;
+
     static string DefaultContainerName(InstanceStore store)
     {
         var name = $"{store.Name}-bodies";
-        return name.Length <= MaxContainerNameLength
-            ? name
-            : name[..MaxContainerNameLength].TrimEnd('-');
+        if (name.Length <= MaxContainerNameLength)
+        {
+            return name;
+        }
+
+        // Cutting the name short could give different stores the same container, so the end is replaced with a hash of the whole name
+        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(name)))[..HashLength];
+        return $"{name[..(MaxContainerNameLength - HashLength - 1)].TrimEnd('-')}-{hash}";
     }
 }

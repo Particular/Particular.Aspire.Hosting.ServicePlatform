@@ -1,5 +1,6 @@
 namespace Aspire.Hosting;
 
+using System;
 using Aspire.Hosting.ApplicationModel;
 using Particular.Aspire.Hosting.ServicePlatform;
 using Particular.Aspire.Hosting.ServicePlatform.Platform;
@@ -17,9 +18,12 @@ public static class MonitoringInstanceExtensions
         /// </summary>
         /// <param name="errorInstance">The error instance whose throughput queue configuration should be used.</param>
         /// <returns>The monitoring instance resource builder for chaining.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="errorInstance"/> is null.</exception>
         public IResourceBuilder<ServiceControlMonitoringInstanceResource> WithThroughputQueueFrom(
-            IResourceBuilder<ServiceControlErrorInstanceResource> errorInstance) =>
-            monitoring
+            IResourceBuilder<ServiceControlErrorInstanceResource> errorInstance)
+        {
+            ArgumentNullException.ThrowIfNull(errorInstance);
+            return monitoring
                 .WithEnvironment(ctx =>
                 {
                     if (errorInstance.Resource.TryGetLastAnnotation<ThroughputQueueAnnotation>(out var throughput))
@@ -28,6 +32,7 @@ public static class MonitoringInstanceExtensions
                     }
                 })
                 .WithRelationship(errorInstance.Resource, "Throughput source");
+        }
 
         /// <summary>
         /// Sets the name of the throughput data queue for this monitoring instance. Use this when the queue address
@@ -36,30 +41,42 @@ public static class MonitoringInstanceExtensions
         /// <param name="queueName">The name of the throughput data queue.</param>
         /// <returns>The monitoring instance resource builder for chaining.</returns>
         /// <seealso href="https://docs.particular.net/servicecontrol/monitoring-instances/configuration#usage-reporting-monitoringservicecontrolthroughputdataqueue"/>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="queueName"/> is null.</exception>
         public IResourceBuilder<ServiceControlMonitoringInstanceResource> WithThroughputQueue(
-            string queueName) =>
-            monitoring.WithEnvironment(ctx =>
+            string queueName)
+        {
+            ArgumentNullException.ThrowIfNull(queueName);
+            return monitoring.WithEnvironment(ctx =>
             {
                 ctx.EnvironmentVariables[PlatformEnvironment.Monitoring.ServiceControlThroughputDataQueue] = queueName;
             });
+        }
 
         /// <summary>
         /// Sets the name of the monitoring queue that this instance will consume messages from.
         /// </summary>
         /// <param name="queueName">The name of the monitoring queue.</param>
         /// <returns>The monitoring instance resource builder for chaining.</returns>
-        public IResourceBuilder<ServiceControlMonitoringInstanceResource> WithMonitoringQueueName(string queueName) =>
-            monitoring
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="queueName"/> is null.</exception>
+        public IResourceBuilder<ServiceControlMonitoringInstanceResource> WithMonitoringQueueName(string queueName)
+        {
+            ArgumentNullException.ThrowIfNull(queueName);
+            return monitoring
                 .WithEnvironment(PlatformEnvironment.Monitoring.InstanceName, queueName);
+        }
 
         /// <summary>
         /// Sets the name of the monitoring queue that this instance will consume messages from.
         /// </summary>
         /// <param name="queueName">The name of the monitoring queue.</param>
         /// <returns>The monitoring instance resource builder for chaining.</returns>
-        public IResourceBuilder<ServiceControlMonitoringInstanceResource> WithMonitoringQueueName<T>(T queueName) where T : IManifestExpressionProvider, IValueProvider =>
-            monitoring
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="queueName"/> is null.</exception>
+        public IResourceBuilder<ServiceControlMonitoringInstanceResource> WithMonitoringQueueName<T>(T queueName) where T : IManifestExpressionProvider, IValueProvider
+        {
+            ArgumentNullException.ThrowIfNull(queueName);
+            return monitoring
                 .WithEnvironment(PlatformEnvironment.Monitoring.InstanceName, queueName);
+        }
 
         /// <summary>
         /// Sets the run mode for this monitoring instance, controlling whether the container performs setup,

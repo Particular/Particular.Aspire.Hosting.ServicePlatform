@@ -25,7 +25,8 @@ sealed class InstanceStore
     public string Schema { get; }
 
     // Names below use lowercase letters, digits and single hyphens, which are valid in a volume name, an Azure Blob
-    // container name and an S3 key prefix.
+    // container name and an S3 key prefix. Different stores can get the same name, which InstanceStorageSettings rejects
+    // when they would share a message body location.
     public string Name => $"{ToName(Persistence.Name)}-{SchemaName}";
 
     public string SchemaName => ToName(Schema) is { Length: > 0 } name ? name : "schema";

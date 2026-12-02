@@ -88,7 +88,7 @@ public static class ParticularServicePlatformPersistenceExtensions
         /// <param name="configure">Callback for configuring token authentication. See <see cref="PostgreSqlPersistenceSettings"/>.</param>
         /// <returns>The configured platform resource</returns>
         /// <exception cref="ArgumentNullException">Thrown if persistence is null</exception>
-        /// <exception cref="ArgumentException">Thrown if <see cref="PostgreSqlPersistenceSettings.Username"/> or <see cref="PostgreSqlPersistenceSettings.TokenScope"/> is set without the token authentication method it applies to.</exception>
+        /// <exception cref="ArgumentException">Thrown if <see cref="PostgreSqlPersistenceSettings.Username"/> or <see cref="PostgreSqlPersistenceSettings.TokenScope"/> is set without the token authentication method it applies to, or <see cref="PostgreSqlPersistenceSettings.TokenScope"/> is empty or white space.</exception>
         public IResourceBuilder<ParticularPlatformResource> WithPersistencePostgreSql<TConnection>(
             IResourceBuilder<TConnection> persistence,
             Action<PostgreSqlPersistenceSettings>? configure = null)
@@ -103,6 +103,13 @@ public static class ParticularServicePlatformPersistenceExtensions
             {
                 throw new ArgumentException(
                     $"{nameof(PostgreSqlPersistenceSettings.Username)} and {nameof(PostgreSqlPersistenceSettings.TokenScope)} only apply to token authentication. Set {nameof(PostgreSqlPersistenceSettings.TokenAuthentication)}, or put the user name in the connection string.",
+                    nameof(configure));
+            }
+
+            if (settings.TokenScope is not null && string.IsNullOrWhiteSpace(settings.TokenScope))
+            {
+                throw new ArgumentException(
+                    $"{nameof(PostgreSqlPersistenceSettings.TokenScope)} can't be empty. Leave it out to use the scope of the cloud the host name is in.",
                     nameof(configure));
             }
 

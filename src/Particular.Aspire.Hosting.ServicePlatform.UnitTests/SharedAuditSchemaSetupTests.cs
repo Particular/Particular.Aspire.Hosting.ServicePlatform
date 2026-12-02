@@ -20,7 +20,8 @@ public class SharedAuditSchemaSetupTests
     // See https://docs.particular.net/servicecontrol/audit-instances/scaling-out-ingestion
     [TestCase("SqlServer")]
     [TestCase("PostgreSql")]
-    public async Task Should_run_setup_from_only_one_of_the_audit_instances_that_share_a_schema(string engine)
+    [CancelAfter(30_000)]
+    public async Task Should_run_setup_from_only_one_of_the_audit_instances_that_share_a_schema(string engine, CancellationToken cancellationToken = default)
     {
         var services = await PublishAndGetComposeServices(platform =>
         {
@@ -37,7 +38,7 @@ public class SharedAuditSchemaSetupTests
 
             platform.AddServiceControlAuditInstance("particular-audit-three", error, database)
                 .WithDatabaseSchema("audit_three");
-        }, CancellationToken.None).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
 
         string[] shared = ["particular-audit-one", "particular-audit-two"];
         var settingUp = shared.Where(name => Command(services, name).Contains("--setup-and-run")).ToArray();
@@ -119,23 +120,12 @@ public class SharedAuditSchemaSetupTests
     static YamlMappingNode Service(YamlMappingNode services, string name) =>
         (YamlMappingNode)services[name];
 
-    static async Task<YamlMappingNode> PublishAndGetComposeServices(Action<IResourceBuilder<Platform.ParticularPlatformResource>> configure, CancellationToken cancellationToken)
+    static async Task<YamlMappingNode> PublishAndGetComposeServices(Action<IResourceBuilder<ParticularPlatformResource>> configure, CancellationToken cancellationToken)
     {
-        using var context = new TestPublishingContext();
-        var builder = context.Builder;
-        builder.AddDockerComposeEnvironment("compose");
-
-        var platform = builder
-            .AddParticularPlatform("particular")
-            .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
-
-        configure(platform);
-
-        var app = builder.Build();
-        await app.RunAsync(cancellationToken).ConfigureAwait(false);
+        var compose = await TestPublishingContext.PublishPlatform(configure, cancellationToken).ConfigureAwait(false);
 
         var yaml = new YamlStream();
-        using var reader = new StringReader(await File.ReadAllTextAsync(Path.Combine(context.OutDir, "docker-compose.yaml"), cancellationToken).ConfigureAwait(false));
+        using var reader = new StringReader(compose);
         yaml.Load(reader);
 
         return (YamlMappingNode)((YamlMappingNode)yaml.Documents[0].RootNode)["services"];

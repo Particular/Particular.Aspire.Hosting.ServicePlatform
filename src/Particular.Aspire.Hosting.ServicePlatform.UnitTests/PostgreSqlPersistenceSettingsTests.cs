@@ -40,4 +40,22 @@ public class PostgreSqlPersistenceSettingsTests
 
         Assert.That(exception.Message, Does.Contain("only applies to PostgreSqlTokenAuthentication.AzureEntraId"));
     }
+
+    [Test]
+    public void Should_reject_an_empty_token_scope()
+    {
+        using var context = new TestPublishingContext();
+        var builder = context.Builder;
+        var platform = builder.AddParticularPlatform("particular");
+
+        var exception = Assert.Throws<ArgumentException>(() => platform.WithPersistencePostgreSql(
+            builder.AddDummyConnectionString("servicecontrol-db"),
+            settings =>
+            {
+                settings.TokenAuthentication = PostgreSqlTokenAuthentication.AzureEntraId;
+                settings.TokenScope = "";
+            }));
+
+        Assert.That(exception.Message, Does.Contain("TokenScope can't be empty"));
+    }
 }

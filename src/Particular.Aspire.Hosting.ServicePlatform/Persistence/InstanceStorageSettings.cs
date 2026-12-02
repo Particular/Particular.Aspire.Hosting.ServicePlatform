@@ -47,11 +47,51 @@ static class InstanceStorageSettings
         var provider = bodyStorage?.Provider;
         if (provider is null)
         {
-            provider = new MessageBodyStorageFileSystem();
+            provider = DefaultBodyStorage;
             instance.WithAnnotation(new MessageBodyStorageAnnotation(provider));
         }
 
+        ThrowIfBodyLocationIsSharedWithAnotherStore(resource, store, provider, model);
         provider.ApplyTo(instance);
+    }
+
+    // Stateless, so instances that use the default can share it
+    static readonly IMessageBodyStorageProvider DefaultBodyStorage = new MessageBodyStorageFileSystem();
+
+    // Instances in different stores must not share a message body location, because retention deletes bodies by time period
+    // for the whole store. A location derived from the persistence and schema names can still be the same for different
+    // stores, because the names are reduced to the characters every location accepts: audit_one and audit-one, for example.
+    static void ThrowIfBodyLocationIsSharedWithAnotherStore(IResource instance, InstanceStore store, IMessageBodyStorageProvider provider, DistributedApplicationModel model)
+    {
+        if (provider.DerivedLocation(store) is not { } location)
+        {
+            return;
+        }
+
+        foreach (var other in model.Resources)
+        {
+            if (other == instance
+                || other is not (ServiceControlErrorInstanceResource or ServiceControlAuditInstanceResource)
+                || !InstanceStore.TryResolve(other, out var otherStore)
+                || otherStore.IsSameStoreAs(store))
+            {
+                continue;
+            }
+
+            // The default is added to instances without message body storage as their own settings are applied
+            var otherProvider = other.TryGetLastAnnotation<MessageBodyStorageAnnotation>(out var otherBodyStorage)
+                ? otherBodyStorage.Provider
+                : DefaultBodyStorage;
+
+            if (otherProvider.GetType() == provider.GetType()
+                && string.Equals(otherProvider.DerivedLocation(otherStore), location, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    $"'{instance.Name}' stores its data in schema '{store.Schema}' of '{store.Persistence.Name}', and '{other.Name}' in schema '{otherStore.Schema}' of '{otherStore.Persistence.Name}', " +
+                    $"but the message body location derived from them is the same: '{location}'. Instances in different schemas must not share a message body location. " +
+                    $"Give one of them a schema with a different name, or set its location explicitly with {nameof(ErrorInstanceExtensions.WithMessageBodyStorage)}.");
+            }
+        }
     }
 
     // ServiceControl doesn't support an Error and an Audit instance in the same schema. Audit instances can share one.

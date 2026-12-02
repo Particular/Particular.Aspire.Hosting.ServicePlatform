@@ -14,16 +14,34 @@ using Persistence;
 /// storage account the deployment adds. Instances that share a database and schema then don't share bodies, so give them a
 /// shared <see cref="MessageBodyStorageAzureBlob"/> or <see cref="MessageBodyStorageS3"/> location instead.
 /// </remarks>
-/// <param name="volumeName">The volume name. When not provided, the name is derived from the persistence resource and the schema.</param>
-public sealed class MessageBodyStorageFileSystem(string? volumeName = null) : IMessageBodyStorageProvider
+public sealed class MessageBodyStorageFileSystem : IMessageBodyStorageProvider
 {
     // The images run as a non-root user that owns its home directory. A volume mounted there takes that ownership when it's
     // created, so the user can write to it. A volume mounted at a path the image doesn't have is owned by root instead.
     internal const string MountPath = "/home/app";
     internal const string StoragePath = MountPath + "/bodies";
 
-    /// <inheritdoc />
-    public void ApplyTo(IResourceBuilder<ContainerResource> instance)
+    readonly string? volumeName;
+
+    /// <summary>
+    /// Stores message bodies on a named volume.
+    /// </summary>
+    /// <param name="configure">Callback for configuring the volume. See <see cref="MessageBodyStorageFileSystemSettings"/>.</param>
+    /// <exception cref="ArgumentException">Thrown if <see cref="MessageBodyStorageFileSystemSettings.VolumeName"/> is empty or white space.</exception>
+    public MessageBodyStorageFileSystem(Action<MessageBodyStorageFileSystemSettings>? configure = null)
+    {
+        var settings = new MessageBodyStorageFileSystemSettings();
+        configure?.Invoke(settings);
+
+        if (settings.VolumeName is not null && string.IsNullOrWhiteSpace(settings.VolumeName))
+        {
+            throw new ArgumentException($"{nameof(MessageBodyStorageFileSystemSettings.VolumeName)} can't be empty. Leave it out to derive the name from the persistence resource and the schema.", nameof(configure));
+        }
+
+        volumeName = settings.VolumeName;
+    }
+
+    void IMessageBodyStorageProvider.ApplyTo(IResourceBuilder<ContainerResource> instance)
     {
         ArgumentNullException.ThrowIfNull(instance);
 
@@ -38,4 +56,8 @@ public sealed class MessageBodyStorageFileSystem(string? volumeName = null) : IM
             .WithEnvironment(PlatformEnvironment.ServiceControl.MessageBody.StorageType, "FileSystem")
             .WithEnvironment(PlatformEnvironment.ServiceControl.MessageBody.FileSystemStoragePath, StoragePath);
     }
+
+    // The generated volume name is made of the persistence resource name and the schema name, like the store name
+    string? IMessageBodyStorageProvider.DerivedLocation(InstanceStore store) =>
+        volumeName is null ? $"{store.Name}-bodies" : null;
 }

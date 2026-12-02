@@ -1,7 +1,6 @@
 namespace Particular.Aspire.Hosting.ServicePlatform.Platform;
 
 using System;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using global::Aspire.Hosting.ApplicationModel;
 using Particular.Aspire.Hosting.ServicePlatform.Licensing;
@@ -33,12 +32,15 @@ public sealed class ParticularPlatformResource : Resource
         ? ta
         : throw new InvalidOperationException($"No transport configured for platform {Name}.");
 
-    internal bool TryGetPersistenceConfig(IResource persistenceResource, [NotNullWhen(true)] out IPlatformPersistenceAnnotation? persistenceAnnotation)
-    {
-        persistenceAnnotation = Annotations
+    internal IPlatformPersistenceAnnotation GetPersistenceConfig(IResource persistenceResource, string paramName) =>
+        Annotations
             .OfType<IPlatformPersistenceAnnotation>()
-            .LastOrDefault(x => x.Resource == persistenceResource);
-
-        return persistenceAnnotation != null;
-    }
+            .LastOrDefault(x => x.Resource == persistenceResource)
+        ?? throw new ArgumentException(
+            $"'{persistenceResource.Name}' isn't a persistence of platform '{Name}'. Register it first with " +
+            $"platform.{nameof(global::Aspire.Hosting.ParticularServicePlatformPersistenceExtensions.AddPersistenceRavenDb)}, " +
+            $"platform.{nameof(global::Aspire.Hosting.ParticularServicePlatformPersistenceExtensions.WithPersistenceRavenDb)}, " +
+            $"platform.{nameof(global::Aspire.Hosting.ParticularServicePlatformPersistenceExtensions.WithPersistenceSqlServer)} or " +
+            $"platform.{nameof(global::Aspire.Hosting.ParticularServicePlatformPersistenceExtensions.WithPersistencePostgreSql)}.",
+            paramName);
 }

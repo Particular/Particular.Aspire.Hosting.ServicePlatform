@@ -18,6 +18,8 @@ public static class AuditInstanceExtensions
         /// </summary>
         /// <param name="persistence">The persistence resource to use, previously registered via a platform persistence extension.</param>
         /// <returns>The audit instance resource builder for chaining.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="persistence"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="persistence"/> isn't a persistence of the platform.</exception>
         public IResourceBuilder<ServiceControlAuditInstanceResource> WithPersistence(IResourceBuilder<IResource> persistence)
             => auditInstance.WithPersistenceAnnotation(persistence);
 
@@ -56,16 +58,24 @@ public static class AuditInstanceExtensions
         /// </summary>
         /// <param name="queueName">The name of the audit queue.</param>
         /// <returns>The audit instance resource builder for chaining.</returns>
-        public IResourceBuilder<ServiceControlAuditInstanceResource> WithAuditQueueName(string queueName) =>
-            auditInstance.WithEnvironment(PlatformEnvironment.ServiceControl.AuditQueue, queueName);
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="queueName"/> is null.</exception>
+        public IResourceBuilder<ServiceControlAuditInstanceResource> WithAuditQueueName(string queueName)
+        {
+            ArgumentNullException.ThrowIfNull(queueName);
+            return auditInstance.WithEnvironment(PlatformEnvironment.ServiceControl.AuditQueue, queueName);
+        }
 
         /// <summary>
         /// Sets the name of the audit queue that this instance will consume messages from.
         /// </summary>
         /// <param name="queueName">The name of the audit queue.</param>
         /// <returns>The audit instance resource builder for chaining.</returns>
-        public IResourceBuilder<ServiceControlAuditInstanceResource> WithAuditQueueName<T>(T queueName) where T : IManifestExpressionProvider, IValueProvider =>
-            auditInstance.WithEnvironment(PlatformEnvironment.ServiceControl.AuditQueue, queueName);
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="queueName"/> is null.</exception>
+        public IResourceBuilder<ServiceControlAuditInstanceResource> WithAuditQueueName<T>(T queueName) where T : IManifestExpressionProvider, IValueProvider
+        {
+            ArgumentNullException.ThrowIfNull(queueName);
+            return auditInstance.WithEnvironment(PlatformEnvironment.ServiceControl.AuditQueue, queueName);
+        }
 
         /// <summary>
         /// Sets the run mode for this audit instance, controlling whether the container performs setup,

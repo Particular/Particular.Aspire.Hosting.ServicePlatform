@@ -51,8 +51,12 @@ sealed class PlatformTopologyEventingSubscriber(
         ValidateContainerImageVersionAlignment(platform, children);
         await ValidateLicense(platform, cancellationToken).ConfigureAwait(false);
 
-        readinessState.Register(platform, children.Count);
+        readinessState.Register(platform, children.Count(child => !OnlyRunsSetup(child)));
     }
+
+    // An instance that only runs setup exits once it's done, and never becomes ready, so the platform doesn't wait for it
+    static bool OnlyRunsSetup(IResource resource) =>
+        resource.TryGetLastAnnotation<RunModeAnnotation>(out var runMode) && runMode.Mode == PlatformRunMode.Setup;
 
     /// <summary>
     /// Checks that license discovery was successful, if it was not then it will log a warning and
@@ -75,6 +79,7 @@ sealed class PlatformTopologyEventingSubscriber(
             var searchPaths = (licenseAnnotation.License.Default as LicenseParameterDefault)?.SearchLocations ?? [];
             var pathsString = string.Join(", ", searchPaths.Select(p => p switch
             {
+                FileLicenseSource { LoadError: { } error } fs => $"File:{fs.File} ({error})",
                 FileLicenseSource fs => $"File:{fs.File}",
                 EnvironmentVariableLicenseSource evs => $"Environment:{evs.VariableName}",
                 _ => p.GetType().Name
@@ -113,7 +118,7 @@ sealed class PlatformTopologyEventingSubscriber(
     async Task OnResourceReady(ResourceReadyEvent evt, CancellationToken cancellationToken)
     {
         var platform = FindParentPlatform(evt.Resource);
-        if (platform is null)
+        if (platform is null || OnlyRunsSetup(evt.Resource))
         {
             return;
         }
@@ -136,7 +141,7 @@ sealed class PlatformTopologyEventingSubscriber(
     async Task OnResourceStopped(ResourceStoppedEvent evt, CancellationToken cancellationToken)
     {
         var platform = FindParentPlatform(evt.Resource);
-        if (platform is null)
+        if (platform is null || OnlyRunsSetup(evt.Resource))
         {
             return;
         }

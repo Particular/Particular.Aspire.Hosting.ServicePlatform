@@ -1,7 +1,6 @@
 namespace Particular.Aspire.Hosting.ServicePlatform.UnitTests;
 
 using System;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -10,6 +9,7 @@ using System.Threading.Tasks;
 using global::Aspire.Hosting;
 using global::Aspire.Hosting.ApplicationModel;
 using NUnit.Framework;
+using Platform;
 using TestResources;
 
 public class RemoteInstancesTests
@@ -19,7 +19,8 @@ public class RemoteInstancesTests
     // See https://docs.particular.net/servicecontrol/audit-instances/scaling-out-ingestion
     [TestCase("SqlServer")]
     [TestCase("PostgreSql")]
-    public async Task Should_register_only_one_of_the_audit_instances_that_share_a_schema_as_a_remote(string engine)
+    [CancelAfter(30_000)]
+    public async Task Should_register_only_one_of_the_audit_instances_that_share_a_schema_as_a_remote(string engine, CancellationToken cancellationToken = default)
     {
         var remotes = await PublishAndGetRemoteInstances(platform =>
         {
@@ -36,7 +37,7 @@ public class RemoteInstancesTests
 
             platform.AddServiceControlAuditInstance("particular-audit-three", error, database)
                 .WithDatabaseSchema("audit_three");
-        }, CancellationToken.None).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
 
         using (Assert.EnterMultipleScope())
         {
@@ -48,24 +49,31 @@ public class RemoteInstancesTests
         }
     }
 
-    static async Task<string[]> PublishAndGetRemoteInstances(Action<IResourceBuilder<Platform.ParticularPlatformResource>> configure, CancellationToken cancellationToken)
+    // An audit instance that only runs setup exits afterwards, so the Error instance can't query it
+    [Test, CancelAfter(30_000)]
+    public async Task Should_register_the_audit_instance_that_keeps_running_when_the_first_one_only_runs_setup(CancellationToken cancellationToken = default)
     {
-        using var context = new TestPublishingContext();
-        var builder = context.Builder;
-        builder.AddDockerComposeEnvironment("compose");
+        var remotes = await PublishAndGetRemoteInstances(platform =>
+        {
+            var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
+            platform.WithPersistenceSqlServer(database);
 
-        var platform = builder
-            .AddParticularPlatform("particular")
-            .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
+            var error = platform.AddServiceControlErrorInstance("particular-error", database);
+            platform.AddServiceControlAuditInstance("particular-audit-one", error, database)
+                .WithRunMode(PlatformRunMode.Setup);
+            platform.AddServiceControlAuditInstance("particular-audit-two", error, database);
+        }, cancellationToken).ConfigureAwait(false);
 
-        configure(platform);
+        Assert.That(remotes, Is.EqualTo(new[] { "http://particular-audit-two:44444" }));
+    }
 
-        var app = builder.Build();
-        await app.RunAsync(cancellationToken).ConfigureAwait(false);
+    static async Task<string[]> PublishAndGetRemoteInstances(Action<IResourceBuilder<ParticularPlatformResource>> configure, CancellationToken cancellationToken)
+    {
+        var compose = await TestPublishingContext.PublishPlatform(configure, cancellationToken).ConfigureAwait(false);
 
         const string key = "REMOTEINSTANCES: ";
-        var compose = await File.ReadAllLinesAsync(Path.Combine(context.OutDir, "docker-compose.yaml"), cancellationToken).ConfigureAwait(false);
         var value = compose
+            .Split('\n')
             .Select(line => line.Trim())
             .Single(line => line.StartsWith(key, StringComparison.Ordinal))[key.Length..];
 

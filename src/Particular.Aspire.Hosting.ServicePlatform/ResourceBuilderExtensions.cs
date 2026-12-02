@@ -1,5 +1,6 @@
 namespace Aspire.Hosting;
 
+using System;
 using Aspire.Hosting.ApplicationModel;
 using Particular.Aspire.Hosting.ServicePlatform;
 using Particular.Aspire.Hosting.ServicePlatform.Platform;
@@ -18,8 +19,12 @@ public static class ResourceBuilderExtensions
         /// </summary>
         /// <param name="platform">The platform resource to connect to.</param>
         /// <returns>The resource builder for chaining.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="platform"/> is null.</exception>
         public IResourceBuilder<T> WithParticularPlatform(ParticularPlatformResource platform)
-            => resource.WithParticularPlatform(resource.ApplicationBuilder.CreateResourceBuilder(platform));
+        {
+            ArgumentNullException.ThrowIfNull(platform);
+            return resource.WithParticularPlatform(resource.ApplicationBuilder.CreateResourceBuilder(platform));
+        }
 
         /// <summary>
         /// Connects this resource to the Particular Service Platform, applying the platform license
@@ -27,8 +32,10 @@ public static class ResourceBuilderExtensions
         /// </summary>
         /// <param name="platform">The platform resource builder to connect to.</param>
         /// <returns>The resource builder for chaining.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="platform"/> is null.</exception>
         public IResourceBuilder<T> WithParticularPlatform(IResourceBuilder<ParticularPlatformResource> platform)
         {
+            ArgumentNullException.ThrowIfNull(platform);
             if (resource is IResourceBuilder<IResourceWithEnvironment> rwe)
             {
                 rwe.WithLicense(platform);
@@ -46,8 +53,12 @@ public static class ResourceBuilderExtensions
         /// </summary>
         /// <param name="platform">The platform resource builder containing the license configuration.</param>
         /// <returns>The resource builder for chaining.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="platform"/> is null.</exception>
         public IResourceBuilder<T> WithLicense(IResourceBuilder<ParticularPlatformResource> platform)
-            => resource.WithEnvironment(PlatformEnvironment.ParticularSoftwareLicense, platform.Resource.LicenseExpression);
+        {
+            ArgumentNullException.ThrowIfNull(platform);
+            return resource.WithEnvironment(PlatformEnvironment.ParticularSoftwareLicense, platform.Resource.LicenseExpression);
+        }
 
         /// <summary>
         /// Applies the platform's transport configuration to this resource, setting the appropriate
@@ -55,8 +66,10 @@ public static class ResourceBuilderExtensions
         /// </summary>
         /// <param name="platform">The platform resource builder containing the transport configuration.</param>
         /// <returns>The resource builder for chaining.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="platform"/> is null.</exception>
         public IResourceBuilder<T> WithTransportFrom(IResourceBuilder<ParticularPlatformResource> platform)
         {
+            ArgumentNullException.ThrowIfNull(platform);
             platform.Resource.GetTransport().ApplyTo(resource);
             return resource;
         }

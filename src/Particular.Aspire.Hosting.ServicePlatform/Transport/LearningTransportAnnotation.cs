@@ -38,7 +38,7 @@ sealed class LearningTransportAnnotation(string storagePath, IResourceWithConnec
                     "The LearningTransport is only supported when the platform is hosted in a container.");
             }
 
-            container.WithBindMount(storagePath!, ContainerPath, isReadOnly: false);
+            container.WithBindMount(storagePath, ContainerPath, isReadOnly: false);
             return;
         }
 
@@ -70,7 +70,7 @@ sealed class LearningTransportAnnotation(string storagePath, IResourceWithConnec
                 return learningTransportDirectory;
             }
 
-            var parent = Directory.GetParent(directory) ?? throw new Exception($"Unable to determine the storage directory path for the learning transport due to the absence of a solution file. Either create a '{DefaultLearningTransportDirectory}' directory in one of this project’s parent directories, or specify the path explicitly when adding the transport.");
+            var parent = Directory.GetParent(directory) ?? throw new InvalidOperationException($"Unable to determine the storage directory path for the learning transport due to the absence of a solution file. Either create a '{DefaultLearningTransportDirectory}' directory in one of this project’s parent directories, or specify the path explicitly when adding the transport.");
 
             directory = parent.FullName;
         }

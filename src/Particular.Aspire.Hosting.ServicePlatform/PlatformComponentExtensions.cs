@@ -1,6 +1,7 @@
 namespace Aspire.Hosting;
 
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Aspire.Hosting.ApplicationModel;
 using Particular.Aspire.Hosting.ServicePlatform.Persistence;
@@ -18,15 +19,40 @@ static class PlatformComponentExtensions
         /// </summary>
         internal IResourceBuilder<T> WithPersistenceAnnotation(IResourceBuilder<IResource> persistence)
         {
-            if (!resource.Resource.Parent.TryGetPersistenceConfig(persistence.Resource, out var persistenceConfig))
+            ArgumentNullException.ThrowIfNull(persistence);
+            var persistenceConfig = resource.Resource.Parent.GetPersistenceConfig(persistence.Resource, nameof(persistence));
+
+            // An instance has one persistence, so one set earlier is replaced, rather than still being waited for
+            if (resource.Resource.TryGetLastAnnotation<IPlatformPersistenceAnnotation>(out var previous))
             {
-                throw new Exception($"Resource '{persistence.Resource.Name}' is not a platform persistence. Persistence resources must be registered via platform.WithPersistenceXXX() extensions first");
+                RemovePersistence(resource.Resource, previous.Resource);
             }
+
             return resource
                 //must use wait annotation explicitly inside the platform hierarchy
                 .WithAnnotation(new WaitAnnotation(persistence.Resource, WaitType.WaitUntilHealthy) { WaitBehavior = WaitBehavior.WaitOnResourceUnavailable })
-                .WithRelationship(persistence.Resource, "Persistence")
+                .WithRelationship(persistence.Resource, PersistenceRelationship)
                 .WithAnnotation(persistenceConfig);
+        }
+    }
+
+    const string PersistenceRelationship = "Persistence";
+
+    static void RemovePersistence(IResource instance, IResource persistence)
+    {
+        var annotations = instance.Annotations
+            .Where(annotation => annotation switch
+            {
+                IPlatformPersistenceAnnotation => true,
+                WaitAnnotation wait => wait.Resource == persistence,
+                ResourceRelationshipAnnotation relationship => relationship.Resource == persistence && relationship.Type == PersistenceRelationship,
+                _ => false
+            })
+            .ToList();
+
+        foreach (var annotation in annotations)
+        {
+            instance.Annotations.Remove(annotation);
         }
     }
 

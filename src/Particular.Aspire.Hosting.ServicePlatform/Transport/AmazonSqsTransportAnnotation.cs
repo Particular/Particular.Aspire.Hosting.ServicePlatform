@@ -4,7 +4,7 @@ using global::Aspire.Hosting;
 using global::Aspire.Hosting.ApplicationModel;
 using Platform;
 
-class AmazonSqsTransportAnnotation(AmazonSqsTransportSettings settings) : IPlatformTransportAnnotation
+sealed class AmazonSqsTransportAnnotation(AmazonSqsTransportSettings settings) : IPlatformTransportAnnotation
 {
     public AmazonSqsTransportSettings Settings { get; } = settings;
 

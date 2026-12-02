@@ -117,25 +117,39 @@ namespace Aspire.Hosting
 }
 namespace Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage
 {
-    public interface IMessageBodyStorageProvider
-    {
-        void ApplyTo(Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.ApplicationModel.ContainerResource> instance);
-    }
+    public interface IMessageBodyStorageProvider { }
     public sealed class MessageBodyStorageAzureBlob : Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.IMessageBodyStorageProvider
     {
-        public void ApplyTo(Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.ApplicationModel.ContainerResource> instance) { }
-        public static Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.MessageBodyStorageAzureBlob FromConnectionString(Aspire.Hosting.ApplicationModel.IExpressionValue connectionString, string? containerName = null) { }
-        public static Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.MessageBodyStorageAzureBlob FromServiceUri(Aspire.Hosting.ApplicationModel.IExpressionValue serviceUri, Aspire.Hosting.ApplicationModel.IExpressionValue? managedIdentityClientId = null, string? containerName = null) { }
+        public static Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.MessageBodyStorageAzureBlob FromConnectionString(Aspire.Hosting.ApplicationModel.IExpressionValue connectionString, System.Action<Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.MessageBodyStorageAzureBlobSettings>? configure = null) { }
+        public static Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.MessageBodyStorageAzureBlob FromServiceUri(Aspire.Hosting.ApplicationModel.IExpressionValue serviceUri, System.Action<Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.MessageBodyStorageAzureBlobSettings>? configure = null) { }
+    }
+    public sealed class MessageBodyStorageAzureBlobSettings
+    {
+        public MessageBodyStorageAzureBlobSettings() { }
+        public string? ContainerName { get; set; }
+        public Aspire.Hosting.ApplicationModel.IExpressionValue? ManagedIdentityClientId { get; set; }
     }
     public sealed class MessageBodyStorageFileSystem : Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.IMessageBodyStorageProvider
     {
-        public MessageBodyStorageFileSystem(string? volumeName = null) { }
-        public void ApplyTo(Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.ApplicationModel.ContainerResource> instance) { }
+        public MessageBodyStorageFileSystem(System.Action<Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.MessageBodyStorageFileSystemSettings>? configure = null) { }
+    }
+    public sealed class MessageBodyStorageFileSystemSettings
+    {
+        public MessageBodyStorageFileSystemSettings() { }
+        public string? VolumeName { get; set; }
     }
     public sealed class MessageBodyStorageS3 : Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.IMessageBodyStorageProvider
     {
-        public MessageBodyStorageS3(Aspire.Hosting.ApplicationModel.IExpressionValue bucketName, string? keyPrefix = null, string? region = null, Aspire.Hosting.ApplicationModel.IExpressionValue? serviceUrl = null, Aspire.Hosting.ApplicationModel.IExpressionValue? accessKeyId = null, Aspire.Hosting.ApplicationModel.IExpressionValue? secretAccessKey = null) { }
-        public void ApplyTo(Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.ApplicationModel.ContainerResource> instance) { }
+        public MessageBodyStorageS3(Aspire.Hosting.ApplicationModel.IExpressionValue bucketName, System.Action<Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.MessageBodyStorageS3Settings>? configure = null) { }
+    }
+    public sealed class MessageBodyStorageS3Settings
+    {
+        public MessageBodyStorageS3Settings() { }
+        public Aspire.Hosting.ApplicationModel.IExpressionValue? AccessKeyId { get; set; }
+        public string? KeyPrefix { get; set; }
+        public string? Region { get; set; }
+        public Aspire.Hosting.ApplicationModel.IExpressionValue? SecretAccessKey { get; set; }
+        public Aspire.Hosting.ApplicationModel.IExpressionValue? ServiceUrl { get; set; }
     }
 }
 namespace Particular.Aspire.Hosting.ServicePlatform.Persistence

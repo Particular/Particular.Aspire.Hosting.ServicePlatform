@@ -2,7 +2,7 @@
 
 using System;
 
-class ServicePlatformDefaultLicense() : LicenseParameterDefault(
+sealed class ServicePlatformDefaultLicense() : LicenseParameterDefault(
     new FileLicenseSource(LicenseFileLocationResolver.ApplicationFolderLicenseFile),
     new FileLicenseSource(LicenseFileLocationResolver.GetPathFor(Environment.SpecialFolder.LocalApplicationData)),
     new FileLicenseSource(LicenseFileLocationResolver.GetPathFor(Environment.SpecialFolder.CommonApplicationData)),

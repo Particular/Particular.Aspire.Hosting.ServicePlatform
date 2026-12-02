@@ -74,7 +74,7 @@ public static class ParticularPlatformExtensions
                 {
                     [{ } x] => platform.ApplicationBuilder.CreateResourceBuilder(x),
                     [] => factory(),
-                    _ => throw new Exception("More than one instance of " + typeof(T).Name + " found, cannot determine which one to use for default wiring")
+                    _ => throw new InvalidOperationException("More than one instance of " + typeof(T).Name + " found, cannot determine which one to use for default wiring")
                 };
             }
         }
@@ -121,10 +121,8 @@ public static class ParticularPlatformExtensions
             ArgumentException.ThrowIfNullOrEmpty(name);
             ArgumentNullException.ThrowIfNull(serviceControl);
             ArgumentNullException.ThrowIfNull(persistence);
-            if (!platform.Resource.TryGetPersistenceConfig(persistence.Resource, out _))
-            {
-                throw new ArgumentException($"Persistence resource must be a persistence (e.g platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceRavenDb)}, platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceSqlServer)} or platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistencePostgreSql)})", nameof(persistence));
-            }
+            // Validated before the instance is added, so an invalid persistence doesn't leave a half-configured instance behind
+            _ = platform.Resource.GetPersistenceConfig(persistence.Resource, nameof(persistence));
 
             var audit = platform.ApplicationBuilder
                 .AddResource(new ServiceControlAuditInstanceResource(name, platform.Resource))
@@ -157,10 +155,8 @@ public static class ParticularPlatformExtensions
         {
             ArgumentException.ThrowIfNullOrEmpty(name);
             ArgumentNullException.ThrowIfNull(persistence);
-            if (!platform.Resource.TryGetPersistenceConfig(persistence.Resource, out _))
-            {
-                throw new ArgumentException($"Persistence resource must be a persistence (e.g platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceRavenDb)}, platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceSqlServer)} or platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistencePostgreSql)})", nameof(persistence));
-            }
+            // Validated before the instance is added, so an invalid persistence doesn't leave a half-configured instance behind
+            _ = platform.Resource.GetPersistenceConfig(persistence.Resource, nameof(persistence));
 
             var errorInstance = platform.ApplicationBuilder
                 .AddResource(new ServiceControlErrorInstanceResource(name, platform.Resource))

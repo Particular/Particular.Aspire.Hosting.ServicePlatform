@@ -46,9 +46,9 @@ At `BeforeStartEvent`, the `PlatformTopologyEventingSubscriber` discovers all ch
 1. **Validate topology:** if no children are present, publishes `RuntimeUnhealthy` (Error style) on the platform.
 2. **Validate container image version alignment:** if the ServiceControl error/audit/monitoring instances have mismatched container image tags, logs a warning.
 3. **Validate license:** resolves the license parameter; if it is empty, logs a warning listing the search paths (or an error if no default search path exists).
-4. **Register child count** in `PlatformReadinessState`.
+4. **Register child count** in `PlatformReadinessState`. Instances whose run mode is `Setup` aren't counted: they exit once setup is done and never become ready.
 
-At `ResourceReadyEvent`, the subscriber finds the parent platform via the child's `Parent` property and calls `readinessState.MarkReady(platform, child.Name)`. When the last child becomes ready (and the expected count is greater than zero), the platform state changes to `Running` exactly once.
+At `ResourceReadyEvent`, the subscriber finds the parent platform via the child's `Parent` property and calls `readinessState.MarkReady(platform, child.Name)`, ignoring instances that only run setup. When the last child becomes ready (and the expected count is greater than zero), the platform state changes to `Running` exactly once.
 
 At `ResourceStoppedEvent`, if a platform child stops, the platform's state changes to `RuntimeUnhealthy`.
 
@@ -103,7 +103,7 @@ The SQL Server and PostgreSQL annotations also implement the internal `IRelation
 
 A ServiceControl instance receives persistence in two steps:
 
-1. The component's `WithPersistence(persistence)` extension validates that `persistence` is a registered platform persistence (via `ParticularPlatformResource.TryGetPersistenceConfig`), then attaches a `WaitAnnotation` (`WaitUntilHealthy`), a dashboard relationship, and a copy of the matching `IPlatformPersistenceAnnotation`.
+1. The component's `WithPersistence(persistence)` extension validates that `persistence` is a registered platform persistence (via `ParticularPlatformResource.GetPersistenceConfig`, which throws an `ArgumentException` otherwise), then attaches a `WaitAnnotation` (`WaitUntilHealthy`), a dashboard relationship, and a copy of the matching `IPlatformPersistenceAnnotation`. Calling it again replaces the persistence: the wait, relationship and annotation of the previous one are removed.
 2. At env-var projection time the error/audit instance reads its `IPlatformPersistenceAnnotation` and calls `ApplyConfig(context)`. If no persistence annotation is present, it throws.
 
 When adding a new persistence implementation:
@@ -114,7 +114,7 @@ When adding a new persistence implementation:
 
 ### Additional annotations on child resources
 
-- [`RemoteInstanceAnnotation`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/RemoteInstanceAnnotation.cs) — lets error instances point to remote audit. Holds the audit resource (`Instance`) and a `ReferenceExpression` (`Endpoint`); the error instance projects them into `REMOTEINSTANCES` as a JSON array of `{"api_uri": "..."}` entries, keeping only the first of the audit instances that share a store (see [Database schema and message body storage](#database-schema-and-message-body-storage)).
+- [`RemoteInstanceAnnotation`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/RemoteInstanceAnnotation.cs) — lets error instances point to remote audit. Holds the audit resource (`Instance`) and a `ReferenceExpression` (`Endpoint`); the error instance projects them into `REMOTEINSTANCES` as a JSON array of `{"api_uri": "..."}` entries, leaving out audit instances that only run setup and keeping only the first of the others that share a store (see [Database schema and message body storage](#database-schema-and-message-body-storage)).
 - [`ThroughputQueueAnnotation`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/ThroughputQueueAnnotation.cs) — carries the usage queue name between error/monitoring.
 - [`ThroughputReportingAnnotation`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/ThroughputReporting/ThroughputReportingAnnotation.cs) — marker annotation attached to an error instance if throughput reporting requires extra configuration. Records the `IThroughputReportingProvider` that supplied the configuration so validators/publish hooks/tests can introspect the wire-up. The provider itself projects the env vars (see [Opt-in extensions](#opt-in-extensions-on-child-resources)).
 - [`RunModeAnnotation`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/RunModeAnnotation.cs) — carries the `PlatformRunMode` for a ServiceControl instance (see [Run modes](#run-modes)).
@@ -139,7 +139,7 @@ Each ServiceControl instance (error, audit, monitoring) supports a [`PlatformRun
 Error and audit instances backed by SQL Server or PostgreSQL have two settings that belong to the instance rather than the persistence, because several instances can share one database:
 
 - `WithDatabaseSchema(schema)` → `DATABASE_SCHEMA`. When unset, ServiceControl uses the connection's default schema for error instances and `sc_audit` for audit instances.
-- `WithMessageBodyStorage(provider)` → `MESSAGEBODY_*`. The providers are `MessageBodyStorageFileSystem` (a named volume), `MessageBodyStorageAzureBlob` (`FromConnectionString` / `FromServiceUri`) and `MessageBodyStorageS3`.
+- `WithMessageBodyStorage(provider)` → `MESSAGEBODY_*`. The providers are `MessageBodyStorageFileSystem` (a named volume), `MessageBodyStorageAzureBlob` (`FromConnectionString` / `FromServiceUri`) and `MessageBodyStorageS3`. Required values are parameters; optional ones are set through a settings callback (`MessageBodyStorageFileSystemSettings`, `MessageBodyStorageAzureBlobSettings`, `MessageBodyStorageS3Settings`), so settings can be added without changing a signature. `IMessageBodyStorageProvider` only has internal members, so these are its only implementations.
 
 They follow the opt-in pattern (annotation + provider + `PlatformEnvironment` constants) with one difference: the extension methods only record an annotation, and `InstanceStorageSettings.Apply` projects the settings at `BeforeStartEvent`, in both run and publish mode. Each instance subscribes to the event in `Add*Instance`, while the application is built, so the handler runs before the eventing subscribers of publishing environments (such as Azure Container Apps) read the instance's volumes and env vars. Resolving late is needed because:
 
@@ -148,7 +148,9 @@ They follow the opt-in pattern (annotation + provider + `PlatformEnvironment` co
 
 The *store* of an instance is its persistence resource plus its effective schema (`InstanceStore`). Instances in the same store share a body location, because ServiceControl's retention deletes bodies by time period for the whole store; instances in different stores must not share one. Default locations are derived from the store: the volume name (via `VolumeNameGenerator`, mounted over `/home/app`, the only directory the images' non-root user owns), the Azure Blob container name and the S3 key prefix. On Azure Container Apps, Aspire creates an Azure Files share per container app rather than per volume name, so instances sharing a store need a shared Azure Blob or S3 location there.
 
-Audit instances that share a store ingest into the same tables, so the error instance registers only the first of them as a remote instance; [querying more than one would show each audit message more than once](https://docs.particular.net/servicecontrol/audit-instances/scaling-out-ingestion). The others keep ingesting. This is decided when `REMOTEINSTANCES` is evaluated, so it doesn't depend on the order in which schemas are set.
+Derived names are reduced to lowercase letters, digits and single hyphens, which every location accepts, so different stores can derive the same location: the schemas `audit_one` and `audit-one`, for example. `InstanceStorageSettings` rejects that at `BeforeStartEvent`, unless one of the instances sets its location explicitly. Azure Blob container names longer than 63 characters are cut short and end with a hash of the whole name, so they stay unique to the store.
+
+Audit instances that share a store ingest into the same tables, so the error instance registers only the first of them that keeps running as a remote instance; [querying more than one would show each audit message more than once](https://docs.particular.net/servicecontrol/audit-instances/scaling-out-ingestion). The others keep ingesting. Audit instances whose run mode is `Setup` exit once setup is done, so they're never registered. This is decided when `REMOTEINSTANCES` is evaluated, so it doesn't depend on the order in which schemas and run modes are set.
 
 For the same reason, setup runs once per store, from the first audit instance. At `BeforeStartEvent`, each of the others without a `RunModeAnnotation` gets `Run` and a `WaitAnnotation` on the first instance: `WaitForCompletion` when the first instance runs `Setup` only, `WaitUntilHealthy` otherwise. The annotation is added directly because `WaitFor` also waits for the parent of the dependency, which is the platform, and a resource can't wait for its own parent. In Docker Compose, the wait becomes `depends_on` with `service_started` or `service_completed_successfully`. Compose has no health check for the instance, so `service_started` doesn't guarantee that setup has finished.
 
@@ -202,7 +204,7 @@ sequenceDiagram
         Orc->>Sub: BeforeStartEvent
         Sub->>Sub: FindChildren via IResourceWithParent. Validate topology — if no children, PublishUpdate RuntimeUnhealthy.
         Sub->>Sub: Validate SC image-version alignment, validate license (warn/error if empty).
-        Sub->>Sub: readinessState.Register(platform, children.Count)
+        Sub->>Sub: readinessState.Register(platform, count of children that don't only run setup)
 
         Orc->>Child: Start respecting WaitAnnotations
         Note right of Child: transport + persistence (via WaitAnnotations) then error/audit/monitoring, ServicePulse references error/monitoring endpoints
@@ -231,7 +233,7 @@ sequenceDiagram
 - **Platform resource has no mutable state.** Config lives on annotations (`IPlatformTransportAnnotation`, `PlatformLicenseAnnotation`, `IPlatformPersistenceAnnotation`) attached at configuration time.
 - **No subclassing of base platform annotation/resource types for extensions.** New transport/persistence integrations are added with new annotation types containing only the relevant fields.
 - **Cross-wiring happens at configuration time, order-independently.** `With*` fluent methods attach annotations and register callbacks carrying `ReferenceExpression`s rather than resolved values, so the declaration order of resources doesn't matter — endpoints, connection strings, persistence config, and run-mode args are resolved when env vars/args are projected at manifest/runtime time. See [Late-bound cross-wiring](#late-bound-cross-wiring). The database schema and message body storage of SQL Server and PostgreSQL instances are resolved at `BeforeStartEvent` instead; see [Database schema and message body storage](#database-schema-and-message-body-storage).
-- **Platform readiness ↔ all `IPlatformComponent` children ready.** Readiness tracked by [`PlatformReadinessState`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/PlatformReadinessState.cs). Transport and persistence are wait dependencies, not readiness children.
+- **Platform readiness ↔ all `IPlatformComponent` children ready.** Readiness tracked by [`PlatformReadinessState`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/PlatformReadinessState.cs). Transport and persistence are wait dependencies, not readiness children. Instances that only run setup aren't readiness children either.
 - **Missing transport is detected when first consumed.** `ParticularPlatformResource.GetTransport()` throws if no transport annotation is present.
 - **Missing persistence is detected when first consumed.** A ServiceControl instance throws at env-var projection time if it has no `IPlatformPersistenceAnnotation`.
 - **No children → unhealthy state.** Marked `RuntimeUnhealthy` by the eventing subscriber at runtime.

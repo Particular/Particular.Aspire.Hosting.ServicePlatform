@@ -2,7 +2,7 @@ namespace Particular.Aspire.Hosting.ServicePlatform.Transport;
 
 using global::Aspire.Hosting.ApplicationModel;
 
-class SqlServerTransportAnnotation(IResourceWithConnectionString connectionSource, string? queueSchema, string? subscriptionsTable) : PlatformTransportAnnotation
+sealed class SqlServerTransportAnnotation(IResourceWithConnectionString connectionSource, string? queueSchema, string? subscriptionsTable) : PlatformTransportAnnotation
 {
     public override string TransportType => "SQLServer";
     public override IResourceWithConnectionString ConnectionSource { get; } = connectionSource;
