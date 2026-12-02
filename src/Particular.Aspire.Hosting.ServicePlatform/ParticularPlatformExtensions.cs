@@ -107,7 +107,8 @@ public static class ParticularPlatformExtensions
 
         /// <summary>
         /// Adds a ServiceControl Audit instance to the platform. The audit instance is automatically registered
-        /// as a remote instance on the specified error instance.
+        /// as a remote instance on the specified error instance, unless an audit instance registered earlier stores
+        /// its data in the same SQL Server or PostgreSQL database and schema.
         /// </summary>
         /// <param name="name">The name of the audit instance resource in the Aspire application model.</param>
         /// <param name="serviceControl">The ServiceControl error instance to register this audit instance with.</param>

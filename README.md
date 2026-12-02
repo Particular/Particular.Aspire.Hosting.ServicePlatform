@@ -69,6 +69,8 @@ platform.AddServiceControlAuditInstance("audit", error, serviceControlDb)
 platform.AddDefaultComponents();
 ```
 
+To [scale out audit ingestion](https://docs.particular.net/servicecontrol/audit-instances/scaling-out-ingestion), add several Audit instances with the same database and schema. Only the first of them is registered as a remote instance of the Error instance, so ServicePulse doesn't show each audit message more than once.
+
 SQL Server needs Full-Text Search installed, which the `mcr.microsoft.com/mssql/server` images don't include.
 
 PostgreSQL can authenticate with a token from Microsoft Entra ID (Azure Database for PostgreSQL) or AWS IAM (Amazon RDS and Aurora) instead of a password. On Azure Container Apps, give the Error and Audit instances a shared user-assigned identity, so that they connect as the same database role:

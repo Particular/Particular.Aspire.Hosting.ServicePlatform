@@ -39,7 +39,7 @@ services:
     environment:
       STORAGETYPE: "PostgreSQL"
       DATABASE_CONNECTIONSTRING: "Name=servicecontrol-db"
-      REMOTEINSTANCES: "[{\"api_uri\": \"http://particular-audit-one:44444\"},{\"api_uri\": \"http://particular-audit-two:44444\"},{\"api_uri\": \"http://particular-audit-three:44444\"},{\"api_uri\": \"http://particular-audit-four:44444\"}]"
+      REMOTEINSTANCES: "[{\"api_uri\": \"http://particular-audit-one:44444\"},{\"api_uri\": \"http://particular-audit-three:44444\"},{\"api_uri\": \"http://particular-audit-four:44444\"}]"
       PARTICULARSOFTWARE_LICENSE: "${PARTICULAR_LICENSE}"
       TRANSPORTTYPE: "NetStandardAzureServiceBus"
       CONNECTIONSTRING: "Name=transport-connection"

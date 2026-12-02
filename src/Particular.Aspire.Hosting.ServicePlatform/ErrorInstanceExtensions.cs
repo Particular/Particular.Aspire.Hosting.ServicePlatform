@@ -60,6 +60,7 @@ public static class ErrorInstanceExtensions
         public IResourceBuilder<ServiceControlErrorInstanceResource> WithRemoteInstance(IResourceBuilder<ServiceControlAuditInstanceResource> instance) =>
             errorInstance
                 .WithAnnotation(new RemoteInstanceAnnotation(
+                    instance.Resource,
                     ReferenceExpression.Create($"{instance.Resource.GetEndpoint(ServiceControlAuditInstanceResource.HttpEndpointName)}")))
                 .WithRelationship(instance.Resource, "Remote instance");
 
