@@ -2,6 +2,7 @@ namespace Particular.Aspire.Hosting.ServicePlatform.UnitTests;
 
 using global::Aspire.Hosting;
 using global::Aspire.Hosting.Azure;
+using MessageBodyStorage;
 using Persistence;
 using TestResources;
 
@@ -20,7 +21,7 @@ public class PublishPlatformPostgreSqlEntraIdAzureApprovalTest : AspireApplicati
         var platform = builder
             .AddParticularPlatform("particular")
             .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"))
-            .WithPersistencePostgreSql(database, settings =>
+            .WithPersistencePostgreSql(database, new MessageBodyStorageFileSystem(), settings =>
             {
                 settings.TokenAuthentication = PostgreSqlTokenAuthentication.AzureEntraId;
                 settings.Username = identity.Resource.PrincipalName;

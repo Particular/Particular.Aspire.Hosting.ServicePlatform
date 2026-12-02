@@ -21,6 +21,8 @@ public sealed class MessageBodyStorageS3 : IMessageBodyStorageProvider
     readonly IExpressionValue? accessKeyId;
     readonly IExpressionValue? secretAccessKey;
 
+    internal bool HasExplicitLocation => keyPrefix is not null;
+
     /// <summary>
     /// Creates a new Amazon S3 message body storage provider.
     /// </summary>

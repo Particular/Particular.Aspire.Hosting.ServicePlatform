@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using global::Aspire.Hosting;
 using global::Aspire.Hosting.ApplicationModel;
+using MessageBodyStorage;
 using NUnit.Framework;
 using Persistence;
 using TestResources;
@@ -20,6 +21,7 @@ public class PostgreSqlPersistenceSettingsTests
 
         var exception = Assert.Throws<ArgumentException>(() => platform.WithPersistencePostgreSql(
             builder.AddDummyConnectionString("servicecontrol-db"),
+            new MessageBodyStorageFileSystem(),
             settings => settings.Username = ReferenceExpression.Create($"servicecontrol")));
 
         Assert.That(exception.Message, Does.Contain("only apply to token authentication"));
@@ -34,6 +36,7 @@ public class PostgreSqlPersistenceSettingsTests
 
         var exception = Assert.Throws<ArgumentException>(() => platform.WithPersistencePostgreSql(
             builder.AddDummyConnectionString("servicecontrol-db"),
+            new MessageBodyStorageFileSystem(),
             settings =>
             {
                 settings.TokenAuthentication = PostgreSqlTokenAuthentication.AwsRdsIam;
@@ -96,6 +99,6 @@ public class PostgreSqlPersistenceSettingsTests
         PersistenceEnvironment.GetDatabaseConnectionStrings(
             builder,
             database,
-            platform => platform.WithPersistencePostgreSql(database, settings => settings.TokenAuthentication = PostgreSqlTokenAuthentication.AzureEntraId),
+            platform => platform.WithPersistencePostgreSql(database, new MessageBodyStorageFileSystem(), settings => settings.TokenAuthentication = PostgreSqlTokenAuthentication.AzureEntraId),
             cancellationToken);
 }

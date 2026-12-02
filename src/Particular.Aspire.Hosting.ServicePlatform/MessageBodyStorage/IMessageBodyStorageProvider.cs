@@ -7,6 +7,11 @@ using global::Aspire.Hosting.ApplicationModel;
 /// Implementations supply the <c>MESSAGEBODY_*</c> environment variables, and any volume the location needs.
 /// </summary>
 /// <remarks>
+/// Each database and schema gets its own location, a volume, container or key prefix whose name is derived from them unless it's
+/// set explicitly. Audit instances that share a database and schema also share the location, so they must all be able to reach it.
+/// <see cref="MessageBodyStorageAzureBlob"/> and <see cref="MessageBodyStorageS3"/> work wherever the instances run.
+/// <see cref="MessageBodyStorageFileSystem"/> only works for them where the containers share a volume, such as with Docker Compose,
+/// and not on Azure Container Apps, which gives each container app its own file share.
 /// The platform calls <see cref="ApplyTo"/> once before the application starts or is published, after all configuration is known.
 /// https://docs.particular.net/servicecontrol/servicecontrol-instances/configuration#message-body-storage
 /// </remarks>

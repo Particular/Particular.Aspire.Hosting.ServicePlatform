@@ -40,7 +40,7 @@ public static class ErrorInstanceExtensions
 
         /// <summary>
         /// Sets where this error instance stores message bodies. Applies to SQL Server and PostgreSQL persistence only.
-        /// When not set, bodies are stored on a volume (<see cref="MessageBodyStorageFileSystem"/>).
+        /// When not set, the instance uses the message body storage set when its SQL Server or PostgreSQL persistence was registered.
         /// </summary>
         /// <param name="provider">The message body storage to use (e.g., <see cref="MessageBodyStorageAzureBlob"/>).</param>
         /// <returns>The error instance resource builder for chaining.</returns>

@@ -35,6 +35,8 @@ public sealed class MessageBodyStorageAzureBlob : IMessageBodyStorageProvider
         this.containerName = containerName;
     }
 
+    internal bool HasExplicitLocation => containerName is not null;
+
     /// <summary>
     /// Stores message bodies in Azure Blob Storage, authenticating with a connection string that contains a shared key or a SAS token.
     /// </summary>

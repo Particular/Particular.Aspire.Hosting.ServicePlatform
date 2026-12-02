@@ -86,9 +86,9 @@ namespace Aspire.Hosting
             public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Persistence.RavenDbPlatformPersistenceResource> AddPersistenceRavenDb(string name) { }
             public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> WithPersistenceRavenDb<TConnection>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TConnection> persistence)
                 where TConnection : Aspire.Hosting.ApplicationModel.IResourceWithConnectionString { }
-            public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> WithPersistenceSqlServer<TConnection>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TConnection> persistence)
+            public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> WithPersistenceSqlServer<TConnection>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TConnection> persistence, Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.IMessageBodyStorageProvider messageBodyStorage)
                 where TConnection : Aspire.Hosting.ApplicationModel.IResourceWithConnectionString { }
-            public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> WithPersistencePostgreSql<TConnection>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TConnection> persistence, System.Action<Particular.Aspire.Hosting.ServicePlatform.Persistence.PostgreSqlPersistenceSettings>? configure = null)
+            public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> WithPersistencePostgreSql<TConnection>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TConnection> persistence, Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.IMessageBodyStorageProvider messageBodyStorage, System.Action<Particular.Aspire.Hosting.ServicePlatform.Persistence.PostgreSqlPersistenceSettings>? configure = null)
                 where TConnection : Aspire.Hosting.ApplicationModel.IResourceWithConnectionString { }
         }
     }
