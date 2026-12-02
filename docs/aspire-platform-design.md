@@ -132,7 +132,7 @@ This shape lets cross-resource consumers read the values back via `TryGetLastAnn
 
 ### Run modes
 
-Each ServiceControl instance (error, audit, monitoring) supports a [`PlatformRunMode`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/PlatformRunMode.cs) set via `WithRunMode(...)`, stored in a `RunModeAnnotation` and projected to a container argument by `WithRunModeArgs()`: `SetupAndRun` (default) → `--setup-and-run`, `Setup` → `--setup`, `Run` → no argument.
+Each ServiceControl instance (error, audit, monitoring) supports a [`PlatformRunMode`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/PlatformRunMode.cs) set via `WithRunMode(...)`, stored in a `RunModeAnnotation` and projected to a container argument by `WithRunModeArgs()`: `SetupAndRun` (default) → `--setup-and-run`, `Setup` → `--setup`, `Run` → no argument. Audit instances that share a store are the exception; see [Database schema and message body storage](#database-schema-and-message-body-storage).
 
 ### Database schema and message body storage
 
@@ -149,6 +149,8 @@ They follow the opt-in pattern (annotation + provider + `PlatformEnvironment` co
 The *store* of an instance is its persistence resource plus its effective schema (`InstanceStore`). Instances in the same store share a body location, because ServiceControl's retention deletes bodies by time period for the whole store; instances in different stores must not share one. Default locations are derived from the store: the volume name (via `VolumeNameGenerator`, mounted over `/home/app`, the only directory the images' non-root user owns), the Azure Blob container name and the S3 key prefix. On Azure Container Apps, Aspire creates an Azure Files share per container app rather than per volume name, so instances sharing a store need a shared Azure Blob or S3 location there.
 
 Audit instances that share a store ingest into the same tables, so the error instance registers only the first of them as a remote instance; [querying more than one would show each audit message more than once](https://docs.particular.net/servicecontrol/audit-instances/scaling-out-ingestion). The others keep ingesting. This is decided when `REMOTEINSTANCES` is evaluated, so it doesn't depend on the order in which schemas are set.
+
+For the same reason, setup runs once per store, from the first audit instance. At `BeforeStartEvent`, each of the others without a `RunModeAnnotation` gets `Run` and a `WaitAnnotation` on the first instance: `WaitForCompletion` when the first instance runs `Setup` only, `WaitUntilHealthy` otherwise. The annotation is added directly because `WaitFor` also waits for the parent of the dependency, which is the platform, and a resource can't wait for its own parent. In Docker Compose, the wait becomes `depends_on` with `service_started` or `service_completed_successfully`. Compose has no health check for the instance, so `service_started` doesn't guarantee that setup has finished.
 
 Validation at the same point throws when a schema or message body storage is set on an instance that doesn't use SQL Server or PostgreSQL, and when an error and an audit instance resolve to the same store (ServiceControl doesn't support that; audit instances can share a store).
 

@@ -1,6 +1,7 @@
 namespace Particular.Aspire.Hosting.ServicePlatform.UnitTests;
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -8,6 +9,7 @@ using System.Threading.Tasks;
 using global::Aspire.Hosting;
 using global::Aspire.Hosting.ApplicationModel;
 using NUnit.Framework;
+using Platform;
 using TestResources;
 using YamlDotNet.RepresentationModel;
 
@@ -49,10 +51,53 @@ public class SharedAuditSchemaSetupTests
         {
             Assert.That(Command(services, running), Is.Empty,
                 $"'{running}' should run without setup");
-            Assert.That(DependsOn(services, running), Does.Contain(settingUp[0]),
+            Assert.That(DependsOn(services, running), Does.ContainKey(settingUp[0]),
                 $"'{running}' should start after '{settingUp[0]}', which runs setup");
             Assert.That(Command(services, "particular-audit-three"), Does.Contain("--setup-and-run"),
                 "The audit instance in its own schema should run setup");
+        }
+    }
+
+    [Test, CancelAfter(30_000)]
+    public async Task Should_keep_the_run_mode_of_an_audit_instance_that_shares_a_schema(CancellationToken cancellationToken = default)
+    {
+        var services = await PublishAndGetComposeServices(platform =>
+        {
+            var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
+            platform.WithPersistenceSqlServer(database);
+
+            var error = platform.AddServiceControlErrorInstance("particular-error", database);
+            platform.AddServiceControlAuditInstance("particular-audit-one", error, database);
+            platform.AddServiceControlAuditInstance("particular-audit-two", error, database)
+                .WithRunMode(PlatformRunMode.SetupAndRun);
+        }, cancellationToken).ConfigureAwait(false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Command(services, "particular-audit-two"), Does.Contain("--setup-and-run"));
+            Assert.That(DependsOn(services, "particular-audit-two"), Does.Not.ContainKey("particular-audit-one"));
+        }
+    }
+
+    [Test, CancelAfter(30_000)]
+    public async Task Should_wait_for_setup_to_complete_when_the_first_audit_instance_only_runs_setup(CancellationToken cancellationToken = default)
+    {
+        var services = await PublishAndGetComposeServices(platform =>
+        {
+            var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
+            platform.WithPersistenceSqlServer(database);
+
+            var error = platform.AddServiceControlErrorInstance("particular-error", database);
+            platform.AddServiceControlAuditInstance("particular-audit-one", error, database)
+                .WithRunMode(PlatformRunMode.Setup);
+            platform.AddServiceControlAuditInstance("particular-audit-two", error, database);
+        }, cancellationToken).ConfigureAwait(false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Command(services, "particular-audit-two"), Is.Empty);
+            Assert.That(DependsOn(services, "particular-audit-two"),
+                Does.ContainKey("particular-audit-one").WithValue("service_completed_successfully"));
         }
     }
 
@@ -61,9 +106,14 @@ public class SharedAuditSchemaSetupTests
             ? [.. ((YamlSequenceNode)command).Select(arg => ((YamlScalarNode)arg).Value!)]
             : [];
 
-    static string[] DependsOn(YamlMappingNode services, string name) =>
+    // The services a service depends on, with the condition of each
+    static Dictionary<string, string?> DependsOn(YamlMappingNode services, string name) =>
         Service(services, name).Children.TryGetValue("depends_on", out var dependsOn)
-            ? [.. ((YamlMappingNode)dependsOn).Children.Keys.Select(key => ((YamlScalarNode)key).Value!)]
+            ? ((YamlMappingNode)dependsOn).Children.ToDictionary(
+                dependency => ((YamlScalarNode)dependency.Key).Value!,
+                dependency => ((YamlMappingNode)dependency.Value).Children.TryGetValue("condition", out var condition)
+                    ? ((YamlScalarNode)condition).Value
+                    : null)
             : [];
 
     static YamlMappingNode Service(YamlMappingNode services, string name) =>

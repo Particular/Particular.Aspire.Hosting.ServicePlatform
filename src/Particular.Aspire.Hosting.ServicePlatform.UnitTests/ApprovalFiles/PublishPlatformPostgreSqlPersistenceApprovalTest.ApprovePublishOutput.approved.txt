@@ -77,8 +77,6 @@ services:
       - "aspire"
   particular-audit-two:
     image: "particular/servicecontrol-audit:latest"
-    command:
-      - "--setup-and-run"
     environment:
       STORAGETYPE: "PostgreSQL"
       DATABASE_CONNECTIONSTRING: "Name=servicecontrol-db"
@@ -95,6 +93,9 @@ services:
         target: "/home/app"
         source: "testhost-4c08e69fe7-servicecontrol-db-sc-audit-bodies"
         read_only: false
+    depends_on:
+      particular-audit-one:
+        condition: "service_started"
     networks:
       - "aspire"
   particular-audit-three:

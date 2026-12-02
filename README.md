@@ -69,7 +69,7 @@ platform.AddServiceControlAuditInstance("audit", error, serviceControlDb)
 platform.AddDefaultComponents();
 ```
 
-To [scale out audit ingestion](https://docs.particular.net/servicecontrol/audit-instances/scaling-out-ingestion), add several Audit instances with the same database and schema. Only the first of them is registered as a remote instance of the Error instance, so ServicePulse doesn't show each audit message more than once.
+To [scale out audit ingestion](https://docs.particular.net/servicecontrol/audit-instances/scaling-out-ingestion), add several Audit instances with the same database and schema. Only the first of them is registered as a remote instance of the Error instance, so ServicePulse doesn't show each audit message more than once. The first one also runs setup; the others run without setup and start after it, unless their run mode is set with `WithRunMode`.
 
 SQL Server needs Full-Text Search installed, which the `mcr.microsoft.com/mssql/server` images don't include.
 

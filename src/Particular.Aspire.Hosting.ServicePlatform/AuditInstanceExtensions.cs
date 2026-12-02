@@ -69,7 +69,9 @@ public static class AuditInstanceExtensions
 
         /// <summary>
         /// Sets the run mode for this audit instance, controlling whether the container performs setup,
-        /// runs the instance, or both. Defaults to <see cref="PlatformRunMode.SetupAndRun"/> when not configured.
+        /// runs the instance, or both. Defaults to <see cref="PlatformRunMode.SetupAndRun"/> when not configured, except when
+        /// an audit instance added earlier stores its data in the same SQL Server or PostgreSQL database and schema. This
+        /// instance then defaults to <see cref="PlatformRunMode.Run"/> and starts after that one, which runs setup.
         /// </summary>
         /// <param name="runMode">The run mode to use.</param>
         /// <returns>The audit instance resource builder for chaining.</returns>
