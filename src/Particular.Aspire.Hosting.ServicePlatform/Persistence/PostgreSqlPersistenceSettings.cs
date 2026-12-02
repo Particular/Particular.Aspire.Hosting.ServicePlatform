@@ -13,7 +13,8 @@ public sealed class PostgreSqlPersistenceSettings
     /// The connection string must not contain <c>Password</c> or <c>Passfile</c>.
     /// </summary>
     /// <remarks>
-    /// When the database runs locally as a container with a password, set this only in publish mode.
+    /// Ignored when the database resource exposes a <c>Password</c> connection property, for example an Azure PostgreSQL
+    /// server configured with <c>RunAsContainer</c>, so the same setup works when running locally and when publishing.
     /// </remarks>
     public PostgreSqlTokenAuthentication? TokenAuthentication { get; set; }
 

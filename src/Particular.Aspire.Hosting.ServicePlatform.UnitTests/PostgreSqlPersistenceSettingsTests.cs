@@ -1,6 +1,8 @@
 namespace Particular.Aspire.Hosting.ServicePlatform.UnitTests;
 
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using global::Aspire.Hosting;
 using global::Aspire.Hosting.ApplicationModel;
 using NUnit.Framework;
@@ -40,4 +42,60 @@ public class PostgreSqlPersistenceSettingsTests
 
         Assert.That(exception.Message, Does.Contain("only applies to PostgreSqlTokenAuthentication.AzureEntraId"));
     }
+
+    [Test]
+    public async Task Should_skip_token_authentication_when_the_database_has_a_password()
+    {
+        var builder = new DistributedApplicationBuilder([]);
+        var database = builder.AddAzurePostgresFlexibleServer("postgres").RunAsContainer().AddDatabase("servicecontrol");
+
+        var connectionStrings = await GetDatabaseConnectionStrings(builder, database, CancellationToken.None).ConfigureAwait(false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(connectionStrings.Error, Is.SameAs(database.Resource));
+            Assert.That(connectionStrings.Audit, Is.SameAs(database.Resource));
+        }
+    }
+
+    [Test]
+    public async Task Should_apply_token_authentication_when_the_database_has_no_password()
+    {
+        var builder = new DistributedApplicationBuilder([]);
+        var database = builder.AddAzurePostgresFlexibleServer("postgres").AddDatabase("servicecontrol");
+
+        var connectionStrings = await GetDatabaseConnectionStrings(builder, database, CancellationToken.None).ConfigureAwait(false);
+
+        AssertTokenAuthentication(connectionStrings);
+    }
+
+    [Test]
+    public async Task Should_apply_token_authentication_when_the_database_reports_no_connection_properties()
+    {
+        var builder = new DistributedApplicationBuilder([]);
+        var database = builder.AddDummyConnectionString("servicecontrol-db");
+
+        var connectionStrings = await GetDatabaseConnectionStrings(builder, database, CancellationToken.None).ConfigureAwait(false);
+
+        AssertTokenAuthentication(connectionStrings);
+    }
+
+    static void AssertTokenAuthentication(DatabaseConnectionStrings connectionStrings)
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(connectionStrings.Error, Is.InstanceOf<ReferenceExpression>());
+            Assert.That(connectionStrings.Audit, Is.InstanceOf<ReferenceExpression>());
+            Assert.That((connectionStrings.Error as ReferenceExpression)?.ValueExpression, Does.Contain("Token Authentication=AzureEntraId"));
+            Assert.That((connectionStrings.Audit as ReferenceExpression)?.ValueExpression, Does.Contain("Token Authentication=AzureEntraId"));
+        }
+    }
+
+    static Task<DatabaseConnectionStrings> GetDatabaseConnectionStrings<TConnection>(DistributedApplicationBuilder builder, IResourceBuilder<TConnection> database, CancellationToken cancellationToken)
+        where TConnection : IResourceWithConnectionString =>
+        PersistenceEnvironment.GetDatabaseConnectionStrings(
+            builder,
+            database,
+            platform => platform.WithPersistencePostgreSql(database, settings => settings.TokenAuthentication = PostgreSqlTokenAuthentication.AzureEntraId),
+            cancellationToken);
 }
