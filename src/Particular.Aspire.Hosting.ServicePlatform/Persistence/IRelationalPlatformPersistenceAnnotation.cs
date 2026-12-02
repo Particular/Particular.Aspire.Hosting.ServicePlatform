@@ -13,5 +13,5 @@ interface IRelationalPlatformPersistenceAnnotation : IPlatformPersistenceAnnotat
 
     // Where the instances that use the persistence store message bodies, unless they set their own. It's required when the
     // persistence is registered, because no location works on every host: a volume isn't shared by the containers on all of them.
-    IMessageBodyStorageProvider MessageBodyStorage { get; }
+    MessageBodyStorageProvider MessageBodyStorage { get; }
 }

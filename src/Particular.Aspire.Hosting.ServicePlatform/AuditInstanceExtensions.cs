@@ -45,7 +45,7 @@ public static class AuditInstanceExtensions
         /// <param name="provider">The message body storage to use (e.g., <see cref="MessageBodyStorageAzureBlob"/>).</param>
         /// <returns>The audit instance resource builder for chaining.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="provider"/> is null.</exception>
-        public IResourceBuilder<ServiceControlAuditInstanceResource> WithMessageBodyStorage(IMessageBodyStorageProvider provider)
+        public IResourceBuilder<ServiceControlAuditInstanceResource> WithMessageBodyStorage(MessageBodyStorageProvider provider)
         {
             ArgumentNullException.ThrowIfNull(provider);
             return auditInstance.WithAnnotation(new MessageBodyStorageAnnotation(provider), ResourceAnnotationMutationBehavior.Replace);

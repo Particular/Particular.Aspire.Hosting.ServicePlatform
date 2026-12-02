@@ -8,7 +8,7 @@ using Transport;
 
 sealed class PostgreSqlPlatformPersistenceAnnotation(
     IResourceWithConnectionString connectionString,
-    IMessageBodyStorageProvider messageBodyStorage,
+    MessageBodyStorageProvider messageBodyStorage,
     PostgreSqlTokenAuthentication? tokenAuthentication,
     IExpressionValue? username,
     string? tokenScope) : IRelationalPlatformPersistenceAnnotation
@@ -17,7 +17,7 @@ sealed class PostgreSqlPlatformPersistenceAnnotation(
 
     public string DefaultSchema => "public";
 
-    public IMessageBodyStorageProvider MessageBodyStorage { get; } = messageBodyStorage;
+    public MessageBodyStorageProvider MessageBodyStorage { get; } = messageBodyStorage;
 
     void IPlatformPersistenceAnnotation.ApplyConfig(EnvironmentCallbackContext context)
     {

@@ -13,7 +13,7 @@ using Persistence;
 /// When no container name is provided, the name is derived from the persistence resource and the schema, so that instances
 /// sharing a database and schema share a container and other instances don't. ServiceControl creates the container during setup.
 /// </remarks>
-public sealed class MessageBodyStorageAzureBlob : IMessageBodyStorageProvider
+public sealed class MessageBodyStorageAzureBlob : MessageBodyStorageProvider
 {
     // Azure Blob container names are at most 63 characters long
     const int MaxContainerNameLength = 63;
@@ -35,10 +35,9 @@ public sealed class MessageBodyStorageAzureBlob : IMessageBodyStorageProvider
         this.containerName = containerName;
     }
 
-    internal bool HasExplicitLocation => containerName is not null;
+    internal override bool HasExplicitLocation => containerName is not null;
 
-    // Identifies where the bodies of a store go, so the locations of instances can be compared without resolving any values
-    internal string Location(InstanceStore store) =>
+    internal override string Location(InstanceStore store) =>
         $"azure-blob:{(connectionString ?? serviceUri)?.ValueExpression}:{containerName ?? DefaultContainerName(store)}";
 
     /// <summary>
@@ -71,8 +70,7 @@ public sealed class MessageBodyStorageAzureBlob : IMessageBodyStorageProvider
         return new MessageBodyStorageAzureBlob(null, serviceUri, managedIdentityClientId, containerName);
     }
 
-    /// <inheritdoc />
-    public void ApplyTo(IResourceBuilder<ContainerResource> instance)
+    internal override void ApplyTo(IResourceBuilder<ContainerResource> instance)
     {
         ArgumentNullException.ThrowIfNull(instance);
 

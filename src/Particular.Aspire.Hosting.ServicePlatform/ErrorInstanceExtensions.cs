@@ -45,7 +45,7 @@ public static class ErrorInstanceExtensions
         /// <param name="provider">The message body storage to use (e.g., <see cref="MessageBodyStorageAzureBlob"/>).</param>
         /// <returns>The error instance resource builder for chaining.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="provider"/> is null.</exception>
-        public IResourceBuilder<ServiceControlErrorInstanceResource> WithMessageBodyStorage(IMessageBodyStorageProvider provider)
+        public IResourceBuilder<ServiceControlErrorInstanceResource> WithMessageBodyStorage(MessageBodyStorageProvider provider)
         {
             ArgumentNullException.ThrowIfNull(provider);
             return errorInstance.WithAnnotation(new MessageBodyStorageAnnotation(provider), ResourceAnnotationMutationBehavior.Replace);
