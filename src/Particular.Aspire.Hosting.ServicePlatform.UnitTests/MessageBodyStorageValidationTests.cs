@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NUnit.Framework;
+using Persistence;
 using Platform;
 using TestResources;
 
@@ -136,6 +137,74 @@ public class MessageBodyStorageValidationTests
 
         Assert.That(warnings, Has.Exactly(1).Contains("'audit-one', 'audit-two' store their data in different schemas ('audit_one' of 'servicecontrol-db', 'audit-one' of 'servicecontrol-db'), but their message bodies in the same location"));
     }
+
+    // Running locally, all containers are on the same Docker host, so they share the volume
+    [Test]
+    public async Task Should_not_warn_when_audit_instances_that_share_a_schema_use_a_volume_when_running()
+    {
+        var builder = new DistributedApplicationBuilder([]);
+        var platform = builder
+            .AddParticularPlatform("particular")
+            .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
+        AuditInstancesSharingASchemaOnAVolume(platform);
+
+        DistributedApplication app = builder.Build();
+        await using var _ = app.ConfigureAwait(false);
+        var collector = new FakeLogCollector();
+
+        MessageBodyStorageValidation.Validate(
+            app.Services.GetRequiredService<DistributedApplicationModel>(),
+            platform.Resource,
+            isPublishMode: false,
+            new FakeLogger(collector));
+
+        Assert.That(collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning), Is.Empty);
+    }
+
+    // Without a compute environment, where the containers run is unknown, so a shared volume can't be assumed
+    [Test, CancelAfter(30_000)]
+    public async Task Should_warn_when_audit_instances_that_share_a_schema_use_a_volume_without_a_compute_environment(CancellationToken cancellationToken = default)
+    {
+        var warnings = await PublishAndGetWarnings(_ => { }, AuditInstancesSharingASchemaOnAVolume, cancellationToken).ConfigureAwait(false);
+
+        Assert.That(warnings, Has.Exactly(1).Contains("and their message bodies on a volume"));
+    }
+
+    // An instance on Docker Compose and one on Azure Container Apps can't share a volume
+    [Test, CancelAfter(30_000)]
+    public async Task Should_warn_when_audit_instances_that_share_a_schema_use_a_volume_with_Docker_Compose_and_another_environment(CancellationToken cancellationToken = default)
+    {
+        var warnings = await PublishAndGetWarnings(builder =>
+        {
+            DockerCompose(builder);
+            AzureContainerApps(builder);
+        }, platform =>
+        {
+            var builder = platform.ApplicationBuilder;
+            var compose = ComputeEnvironment(builder, "compose");
+            var database = builder.AddDummyConnectionString("servicecontrol-db");
+            platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
+
+            var error = platform.AddServiceControlErrorInstance("error", database).WithComputeEnvironment(compose);
+            platform.AddServiceControlAuditInstance("audit-one", error, database).WithComputeEnvironment(compose);
+            platform.AddServiceControlAuditInstance("audit-two", error, database).WithComputeEnvironment(ComputeEnvironment(builder, "aca"));
+        }, cancellationToken).ConfigureAwait(false);
+
+        Assert.That(warnings, Has.Exactly(1).Contains("and their message bodies on a volume"));
+    }
+
+    static void AuditInstancesSharingASchemaOnAVolume(IResourceBuilder<ParticularPlatformResource> platform)
+    {
+        var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
+        platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
+
+        var error = platform.AddServiceControlErrorInstance("error", database);
+        platform.AddServiceControlAuditInstance("audit-one", error, database);
+        platform.AddServiceControlAuditInstance("audit-two", error, database);
+    }
+
+    static IResourceBuilder<IComputeEnvironmentResource> ComputeEnvironment(IDistributedApplicationBuilder builder, string name) =>
+        builder.CreateResourceBuilder(builder.Resources.OfType<IComputeEnvironmentResource>().Single(environment => environment.Name == name));
 
     static void DockerCompose(IDistributedApplicationBuilder builder) => builder.AddDockerComposeEnvironment("compose");
 
