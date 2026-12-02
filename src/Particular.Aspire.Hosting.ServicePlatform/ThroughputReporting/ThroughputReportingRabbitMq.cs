@@ -8,8 +8,14 @@ using Transport;
 
 /// <summary>
 /// Configures throughput reporting settings for servicecontrol when using RabbitMQ.
-/// https://docs.particular.net/servicecontrol/servicecontrol-instances/configuration#usage-reporting-when-using-the-rabbitmq-transport
 /// </summary>
+/// <remarks>
+/// ServiceControl 6.5 and later ignore these settings and use the RabbitMQ management API of the transport instead.
+/// Call <c>WithManagementPlugin()</c> on Aspire's RabbitMQ resource, or set <c>ManagementApiUrl</c>, <c>ManagementApiUserName</c>,
+/// and <c>ManagementApiPassword</c> in a key/value transport connection string.
+/// https://docs.particular.net/servicecontrol/transports#rabbitmq
+/// </remarks>
+[Obsolete("ServiceControl 6.5 and later ignore these settings. Usage reporting uses the RabbitMQ management API of the transport: call WithManagementPlugin() on Aspire's RabbitMQ resource, or set ManagementApiUrl, ManagementApiUserName, and ManagementApiPassword in a key/value transport connection string.")]
 public sealed class ThroughputReportingRabbitMq : IThroughputReportingProvider
 {
     readonly IExpressionValue? apiUrl;
@@ -18,7 +24,6 @@ public sealed class ThroughputReportingRabbitMq : IThroughputReportingProvider
 
     /// <summary>
     /// Configures throughput reporting settings for servicecontrol when using RabbitMQ.
-    /// https://docs.particular.net/servicecontrol/servicecontrol-instances/configuration#usage-reporting-when-using-the-rabbitmq-transport
     /// </summary>
     /// <param name="apiUrl">The RabbitMQ management URL.</param>
     /// <param name="userName">The username to access the RabbitMQ management interface.</param>
