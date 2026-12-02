@@ -1,0 +1,711 @@
+File: aca-acr/aca-acr.bicep
+==
+@description('The location for the resource(s) to be deployed.')
+param location string = resourceGroup().location
+
+resource aca_acr 'Microsoft.ContainerRegistry/registries@2025-04-01' = {
+  name: take('acaacr${uniqueString(resourceGroup().id)}', 50)
+  location: location
+  sku: {
+    name: 'Basic'
+  }
+  tags: {
+    'aspire-resource-name': 'aca-acr'
+  }
+}
+
+output name string = aca_acr.name
+
+output loginServer string = aca_acr.properties.loginServer
+
+output id string = aca_acr.id
+==
+File: aca/aca.bicep
+==
+@description('The location for the resource(s) to be deployed.')
+param location string = resourceGroup().location
+
+param userPrincipalId string = ''
+
+param tags object = { }
+
+param aca_acr_outputs_name string
+
+resource aca_mi 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = {
+  name: take('aca_mi-${uniqueString(resourceGroup().id)}', 128)
+  location: location
+  tags: tags
+}
+
+resource aca_acr 'Microsoft.ContainerRegistry/registries@2025-04-01' existing = {
+  name: aca_acr_outputs_name
+}
+
+resource aca_acr_aca_mi_AcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(aca_acr.id, aca_mi.id, subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '7f951dda-4ed3-4680-a7ca-43fe172d538d'))
+  properties: {
+    principalId: aca_mi.properties.principalId
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '7f951dda-4ed3-4680-a7ca-43fe172d538d')
+    principalType: 'ServicePrincipal'
+  }
+  scope: aca_acr
+}
+
+resource aca_law 'Microsoft.OperationalInsights/workspaces@2025-02-01' = {
+  name: take('acalaw-${uniqueString(resourceGroup().id)}', 63)
+  location: location
+  properties: {
+    sku: {
+      name: 'PerGB2018'
+    }
+  }
+  tags: tags
+}
+
+resource aca 'Microsoft.App/managedEnvironments@2025-07-01' = {
+  name: take('aca${uniqueString(resourceGroup().id)}', 24)
+  location: location
+  properties: {
+    appLogsConfiguration: {
+      destination: 'log-analytics'
+      logAnalyticsConfiguration: {
+        customerId: aca_law.properties.customerId
+        sharedKey: aca_law.listKeys().primarySharedKey
+      }
+    }
+    workloadProfiles: [
+      {
+        name: 'consumption'
+        workloadProfileType: 'Consumption'
+      }
+    ]
+  }
+  tags: tags
+}
+
+resource aspireDashboard 'Microsoft.App/managedEnvironments/dotNetComponents@2025-10-02-preview' = {
+  name: 'aspire-dashboard'
+  properties: {
+    componentType: 'AspireDashboard'
+  }
+  parent: aca
+}
+
+resource aca_storageVolume 'Microsoft.Storage/storageAccounts@2026-06-01' = {
+  name: take('acastoragevolume${uniqueString(resourceGroup().id)}', 24)
+  tags: tags
+  location: location
+  properties: {
+    largeFileSharesState: 'Enabled'
+    minimumTlsVersion: 'TLS1_2'
+  }
+  sku: {
+    name: 'Standard_LRS'
+  }
+  kind: 'StorageV2'
+}
+
+resource storageVolumeFileService 'Microsoft.Storage/storageAccounts/fileServices@2026-06-01' = {
+  name: 'default'
+  parent: aca_storageVolume
+}
+
+resource shares_volumes_particular_error_0 'Microsoft.Storage/storageAccounts/fileServices/shares@2026-06-01' = {
+  name: take('sharesvolumesparticularerror0-${uniqueString(resourceGroup().id)}', 63)
+  properties: {
+    shareQuota: 1024
+    enabledProtocols: 'SMB'
+  }
+  parent: storageVolumeFileService
+}
+
+resource managedStorage_volumes_particular_error_0 'Microsoft.App/managedEnvironments/storages@2025-07-01' = {
+  name: take('managedstoragevolumesparticularerror${uniqueString(resourceGroup().id)}', 24)
+  properties: {
+    azureFile: {
+      accountName: aca_storageVolume.name
+      accountKey: aca_storageVolume.listKeys().keys[0].value
+      accessMode: 'ReadWrite'
+      shareName: shares_volumes_particular_error_0.name
+    }
+  }
+  parent: aca
+}
+
+resource shares_volumes_particular_audit_0 'Microsoft.Storage/storageAccounts/fileServices/shares@2026-06-01' = {
+  name: take('sharesvolumesparticularaudit0-${uniqueString(resourceGroup().id)}', 63)
+  properties: {
+    shareQuota: 1024
+    enabledProtocols: 'SMB'
+  }
+  parent: storageVolumeFileService
+}
+
+resource managedStorage_volumes_particular_audit_0 'Microsoft.App/managedEnvironments/storages@2025-07-01' = {
+  name: take('managedstoragevolumesparticularaudit${uniqueString(resourceGroup().id)}', 24)
+  properties: {
+    azureFile: {
+      accountName: aca_storageVolume.name
+      accountKey: aca_storageVolume.listKeys().keys[0].value
+      accessMode: 'ReadWrite'
+      shareName: shares_volumes_particular_audit_0.name
+    }
+  }
+  parent: aca
+}
+
+output volumes_particular_error_0 string = managedStorage_volumes_particular_error_0.name
+
+output volumes_particular_audit_0 string = managedStorage_volumes_particular_audit_0.name
+
+output AZURE_LOG_ANALYTICS_WORKSPACE_NAME string = aca_law.name
+
+output AZURE_LOG_ANALYTICS_WORKSPACE_ID string = aca_law.id
+
+output AZURE_CONTAINER_REGISTRY_NAME string = aca_acr.name
+
+output AZURE_CONTAINER_REGISTRY_ENDPOINT string = aca_acr.properties.loginServer
+
+output AZURE_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID string = aca_mi.id
+
+output AZURE_CONTAINER_APPS_ENVIRONMENT_NAME string = aca.name
+
+output AZURE_CONTAINER_APPS_ENVIRONMENT_ID string = aca.id
+
+output AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN string = aca.properties.defaultDomain
+
+output AZURE_CONTAINER_APPS_ENVIRONMENT_LOCATION string = toLower(replace(aca.location, ' ', ''))
+==
+File: main.bicep
+==
+targetScope = 'subscription'
+
+param resourceGroupName string
+
+param location string
+
+param principalId string
+
+resource rg 'Microsoft.Resources/resourceGroups@2023-07-01' = {
+  name: resourceGroupName
+  location: location
+}
+
+module aca_acr 'aca-acr/aca-acr.bicep' = {
+  name: 'aca-acr'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module aca 'aca/aca.bicep' = {
+  name: 'aca'
+  scope: rg
+  params: {
+    location: location
+    aca_acr_outputs_name: aca_acr.outputs.name
+    userPrincipalId: principalId
+  }
+}
+
+module servicecontrol_identity 'servicecontrol-identity/servicecontrol-identity.bicep' = {
+  name: 'servicecontrol-identity'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module sql 'sql/sql.bicep' = {
+  name: 'sql'
+  scope: rg
+  params: {
+    location: location
+  }
+}
+
+module particular_error_roles_sql 'particular-error-roles-sql/particular-error-roles-sql.bicep' = {
+  name: 'particular-error-roles-sql'
+  scope: rg
+  params: {
+    location: location
+    sql_outputs_name: sql.outputs.name
+    sql_outputs_sqlserveradminname: sql.outputs.sqlServerAdminName
+    principalId: servicecontrol_identity.outputs.principalId
+    principalName: servicecontrol_identity.outputs.principalName
+  }
+}
+
+module particular_audit_roles_sql 'particular-audit-roles-sql/particular-audit-roles-sql.bicep' = {
+  name: 'particular-audit-roles-sql'
+  scope: rg
+  params: {
+    location: location
+    sql_outputs_name: sql.outputs.name
+    sql_outputs_sqlserveradminname: sql.outputs.sqlServerAdminName
+    principalId: servicecontrol_identity.outputs.principalId
+    principalName: servicecontrol_identity.outputs.principalName
+  }
+}
+
+output aca_AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN string = aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN
+
+output aca_AZURE_CONTAINER_APPS_ENVIRONMENT_ID string = aca.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_ID
+
+output servicecontrol_identity_id string = servicecontrol_identity.outputs.id
+
+output sql_sqlServerFqdn string = sql.outputs.sqlServerFqdn
+
+output servicecontrol_identity_clientId string = servicecontrol_identity.outputs.clientId
+
+output aca_volumes_particular_error_0 string = aca.outputs.volumes_particular_error_0
+
+output aca_volumes_particular_audit_0 string = aca.outputs.volumes_particular_audit_0
+==
+File: particular-audit-roles-sql/particular-audit-roles-sql.bicep
+==
+@description('The location for the resource(s) to be deployed.')
+param location string = resourceGroup().location
+
+param sql_outputs_name string
+
+param sql_outputs_sqlserveradminname string
+
+param principalId string
+
+param principalName string
+
+resource sql 'Microsoft.Sql/servers@2023-08-01' existing = {
+  name: sql_outputs_name
+}
+
+resource sqlServerAdmin 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' existing = {
+  name: sql_outputs_sqlserveradminname
+}
+
+resource mi 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' existing = {
+  name: principalName
+}
+
+resource script_sql_servicecontrol 'Microsoft.Resources/deploymentScripts@2023-08-01' = {
+  name: take('script-${uniqueString('sql', principalName, 'servicecontrol', resourceGroup().id)}', 24)
+  location: location
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${sqlServerAdmin.id}': { }
+    }
+  }
+  kind: 'AzurePowerShell'
+  properties: {
+    azPowerShellVersion: '14.0'
+    retentionInterval: 'PT1H'
+    environmentVariables: [
+      {
+        name: 'DBNAME'
+        value: 'servicecontrol'
+      }
+      {
+        name: 'DBSERVER'
+        value: sql.properties.fullyQualifiedDomainName
+      }
+      {
+        name: 'PRINCIPALTYPE'
+        value: 'ServicePrincipal'
+      }
+      {
+        name: 'PRINCIPALNAME'
+        value: principalName
+      }
+      {
+        name: 'ID'
+        value: mi.properties.clientId
+      }
+    ]
+    scriptContent: '\$sqlServerFqdn = "\$env:DBSERVER"\r\n\$sqlDatabaseName = "\$env:DBNAME"\r\n\$principalName = "\$env:PRINCIPALNAME"\r\n\$id = "\$env:ID"\r\n\r\n# The principal name is interpolated into a T-SQL string literal below. For a user principal\r\n# it is a UPN, which can legitimately contain an apostrophe (for example o\'brien@contoso.com),\r\n# so double it up to keep the literal well formed.\r\n\$escapedPrincipalName = \$principalName.Replace("\'", "\'\'")\r\n\r\n\$sqlCmd = @"\r\nDECLARE @name SYSNAME = \'\$escapedPrincipalName\';\r\nDECLARE @id UNIQUEIDENTIFIER = \'\$id\';\r\n\r\n-- The SID of an Entra principal is the raw bytes of its object id. @castId is that same\r\n-- value rendered as the 0x... literal that CREATE USER ... WITH SID requires.\r\nDECLARE @sid VARBINARY(16) = CONVERT(VARBINARY(16), @id);\r\nDECLARE @castId NVARCHAR(MAX) = CONVERT(VARCHAR(MAX), @sid, 1);\r\n\r\n-- Reconciliation below can drop and recreate the principal, so run the whole sequence as a\r\n-- single unit. XACT_ABORT rolls the transaction back on any error, so a failure between\r\n-- DROP USER and CREATE USER cannot leave the database with no user for this identity.\r\nSET XACT_ABORT ON;\r\nBEGIN TRANSACTION;\r\n\r\n-- Only external (Entra) users are considered, because that is the only kind this script\r\n-- creates. sys.database_principals also holds SQL users, Windows users, roles and dbo, and\r\n-- any of those sharing this name would have a different sid and so look stale - dropping a\r\n-- principal we do not own, along with its permissions. Ignoring them leaves @existingSid\r\n-- null, so CREATE USER below fails with \'Msg 15023: User already exists in current\r\n-- database\', which is a visible failure rather than a destructive one.\r\nDECLARE @existingSid VARBINARY(85) = (SELECT sid FROM sys.database_principals WHERE name = @name AND type = \'E\');\r\n\r\n-- A user left over from an earlier deployment can carry a stale SID, because deleting and\r\n-- recreating a managed identity keeps the name but changes the object id. Granting a role to\r\n-- that principal would report success while the application still failed to log in, so drop\r\n-- it and let it be recreated against the identity we were actually given.\r\nIF @existingSid IS NOT NULL AND @existingSid <> @sid\r\nBEGIN\r\n    -- QUOTENAME escapes any \']\' in the identifier, which a raw \'[\' + @name + \']\' would not.\r\n    DECLARE @dropCmd NVARCHAR(MAX) = N\'DROP USER \' + QUOTENAME(@name);\r\n    EXEC (@dropCmd);\r\n    SET @existingSid = NULL;\r\nEND\r\n\r\n-- Only create the user when it is missing. This script is re-executed on redeploys, and the\r\n-- retry loop below can also re-run this batch after a transient failure that occurred *after*\r\n-- the user was already created. An unguarded CREATE USER would then fail with\r\n-- \'Msg 15023: User already exists in current database\', turning a transient error into a\r\n-- permanent deployment failure.\r\nIF @existingSid IS NULL\r\nBEGIN\r\n    -- Construct command: CREATE USER [@name] WITH SID = @castId, TYPE = E;\r\n    DECLARE @cmd NVARCHAR(MAX) = N\'CREATE USER \' + QUOTENAME(@name) + N\' WITH SID = \' + @castId + N\', TYPE = E;\'\r\n    EXEC (@cmd);\r\nEND\r\n\r\n-- Assign roles to the user. ALTER ROLE ... ADD MEMBER is a no-op when the principal is already a member.\r\nDECLARE @role1 NVARCHAR(MAX) = N\'ALTER ROLE db_owner ADD MEMBER \' + QUOTENAME(@name);\r\nEXEC (@role1);\r\n\r\nCOMMIT TRANSACTION;\r\n\r\n"@\r\n# Note: the string terminator must not have whitespace before it, therefore it is not indented.\r\n\r\nWrite-Host \$sqlCmd\r\n\r\n# This script deliberately avoids the SqlServer PowerShell module (Invoke-Sqlcmd). The Azure\r\n# deployment script host imports the Az modules before running user scripts, and Az.Resources\r\n# ships Microsoft.Extensions.Caching.Memory 2.2.0. Importing SqlServer afterwards makes its\r\n# Always Encrypted Azure Key Vault provider - which is registered unconditionally on the first\r\n# Invoke-Sqlcmd call, even though nothing here uses Always Encrypted - bind against that older\r\n# assembly and fail with:\r\n#   System.MissingMethodException: Method not found: \'Void Microsoft.Extensions.Caching.Memory.MemoryCache..ctor(\r\n#     Microsoft.Extensions.Options.IOptions`1<Microsoft.Extensions.Caching.Memory.MemoryCacheOptions>)\'.\r\n# Both published SqlServer module versions have hit this class of conflict at some point, and\r\n# upstream tracks the real fix - proper assembly load context isolation - in\r\n# https://github.com/microsoft/SQLServerPSModule/issues/31, which is still open. Pinning a module\r\n# version only works against one combination of Az module and .NET runtime versions in the image:\r\n# 22.3.0 worked until this image bumped its Az modules, and 22.4.5.1 could not load on the older\r\n# .NET 6 based images (https://github.com/microsoft/aspire/issues/9926). Rather than track that\r\n# matrix, use System.Data.SqlClient, which ships in-box with PowerShell in the\r\n# azuredeploymentscripts-powershell images, together with a managed identity access token.\r\n# Nothing here needs Always Encrypted. See https://github.com/microsoft/aspire/issues/18892.\r\n# The token audience is cloud specific - US Gov uses database.usgovcloudapi.net and China uses\r\n# database.chinacloudapi.cn - so derive it from the deployment script\'s Az context rather than\r\n# assuming public cloud. The previous Invoke-Sqlcmd implementation used\r\n# \'Authentication=Active Directory Default\', which let the driver resolve this automatically.\r\n\$sqlDnsSuffix = (Get-AzContext).Environment.SqlDatabaseDnsSuffix\r\nif ([string]::IsNullOrWhiteSpace(\$sqlDnsSuffix)) {\r\n    \$sqlDnsSuffix = ".database.windows.net"\r\n}\r\n\$sqlAudience = "https://" + \$sqlDnsSuffix.TrimStart(\'.\') + "/"\r\n\r\n\$connectionString = "Server=tcp:\${sqlServerFqdn},1433;Initial Catalog=\${sqlDatabaseName};Encrypt=True;TrustServerCertificate=False;"\r\n\r\n\$maxRetries = 5\r\n\$retryDelay = 60\r\n\$attempt = 0\r\n\$success = \$false\r\n\r\nwhile (-not \$success -and \$attempt -lt \$maxRetries) {\r\n    \$attempt++\r\n    Write-Host "Attempt \$attempt of \$maxRetries..."\r\n    \$connection = \$null\r\n    try {\r\n        # Acquired inside the loop so a transient token failure is retried like any other\r\n        # failure, rather than aborting the script before the first attempt.\r\n        \$tokenResponse = Get-AzAccessToken -ResourceUrl \$sqlAudience\r\n\r\n        # Az.Accounts 5.x returns the token as a SecureString, earlier majors return a plain string.\r\n        \$accessToken = if (\$tokenResponse.Token -is [System.Security.SecureString]) {\r\n            [System.Net.NetworkCredential]::new("", \$tokenResponse.Token).Password\r\n        } else {\r\n            \$tokenResponse.Token\r\n        }\r\n\r\n        \$connection = New-Object System.Data.SqlClient.SqlConnection\r\n        \$connection.ConnectionString = \$connectionString\r\n        \$connection.AccessToken = \$accessToken\r\n        \$connection.Open()\r\n\r\n        \$command = \$connection.CreateCommand()\r\n        \$command.CommandText = \$sqlCmd\r\n        [void]\$command.ExecuteNonQuery()\r\n\r\n        \$success = \$true\r\n        Write-Host "SQL command succeeded on attempt \$attempt."\r\n    } catch {\r\n        Write-Host "Attempt \$attempt failed: \$_"\r\n        if (\$attempt -lt \$maxRetries) {\r\n            Write-Host "Retrying in \$retryDelay seconds..."\r\n            Start-Sleep -Seconds \$retryDelay\r\n        } else {\r\n            throw\r\n        }\r\n    } finally {\r\n        if (\$null -ne \$connection) {\r\n            \$connection.Dispose()\r\n        }\r\n    }\r\n}'
+  }
+}
+==
+File: particular-audit/particular-audit.bicep
+==
+@description('The location for the resource(s) to be deployed.')
+param location string = resourceGroup().location
+
+param aca_outputs_azure_container_apps_environment_default_domain string
+
+param aca_outputs_azure_container_apps_environment_id string
+
+param servicecontrol_identity_outputs_id string
+
+param sql_outputs_sqlserverfqdn string
+
+@secure()
+param particular_license_value string
+
+param servicecontrol_identity_outputs_clientid string
+
+param aca_outputs_volumes_particular_audit_0 string
+
+resource particular_audit 'Microsoft.App/containerApps@2025-07-01' = {
+  name: 'particular-audit'
+  location: location
+  properties: {
+    configuration: {
+      secrets: [
+        {
+          name: 'particularsoftware-license'
+          value: particular_license_value
+        }
+      ]
+      activeRevisionsMode: 'Single'
+      ingress: {
+        external: false
+        targetPort: 44444
+        transport: 'http'
+      }
+    }
+    environmentId: aca_outputs_azure_container_apps_environment_id
+    template: {
+      containers: [
+        {
+          image: 'particular/servicecontrol-audit:latest'
+          name: 'particular-audit'
+          args: [
+            '--setup-and-run'
+          ]
+          env: [
+            {
+              name: 'STORAGETYPE'
+              value: 'SQLServer'
+            }
+            {
+              name: 'DATABASE_CONNECTIONSTRING'
+              value: 'Server=tcp:${sql_outputs_sqlserverfqdn},1433;Encrypt=True;Authentication="Active Directory Default";Database=servicecontrol'
+            }
+            {
+              name: 'PARTICULARSOFTWARE_LICENSE'
+              secretRef: 'particularsoftware-license'
+            }
+            {
+              name: 'TRANSPORTTYPE'
+              value: 'SQLServer'
+            }
+            {
+              name: 'CONNECTIONSTRING'
+              value: 'Name=transport-connection'
+            }
+            {
+              name: 'SERVICEBUS_AUDITQUEUE'
+              value: 'audit'
+            }
+            {
+              name: 'MESSAGEBODY_STORAGETYPE'
+              value: 'FileSystem'
+            }
+            {
+              name: 'MESSAGEBODY_FILESYSTEM_STORAGEPATH'
+              value: '/home/app/bodies'
+            }
+            {
+              name: 'AZURE_CLIENT_ID'
+              value: servicecontrol_identity_outputs_clientid
+            }
+            {
+              name: 'AZURE_TOKEN_CREDENTIALS'
+              value: 'ManagedIdentityCredential'
+            }
+          ]
+          volumeMounts: [
+            {
+              volumeName: 'v0'
+              mountPath: '/home/app'
+            }
+          ]
+        }
+      ]
+      scale: {
+        minReplicas: 1
+      }
+      volumes: [
+        {
+          name: 'v0'
+          storageType: 'AzureFile'
+          storageName: aca_outputs_volumes_particular_audit_0
+        }
+      ]
+    }
+  }
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${servicecontrol_identity_outputs_id}': { }
+    }
+  }
+}
+==
+File: particular-error-roles-sql/particular-error-roles-sql.bicep
+==
+@description('The location for the resource(s) to be deployed.')
+param location string = resourceGroup().location
+
+param sql_outputs_name string
+
+param sql_outputs_sqlserveradminname string
+
+param principalId string
+
+param principalName string
+
+resource sql 'Microsoft.Sql/servers@2023-08-01' existing = {
+  name: sql_outputs_name
+}
+
+resource sqlServerAdmin 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' existing = {
+  name: sql_outputs_sqlserveradminname
+}
+
+resource mi 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' existing = {
+  name: principalName
+}
+
+resource script_sql_servicecontrol 'Microsoft.Resources/deploymentScripts@2023-08-01' = {
+  name: take('script-${uniqueString('sql', principalName, 'servicecontrol', resourceGroup().id)}', 24)
+  location: location
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${sqlServerAdmin.id}': { }
+    }
+  }
+  kind: 'AzurePowerShell'
+  properties: {
+    azPowerShellVersion: '14.0'
+    retentionInterval: 'PT1H'
+    environmentVariables: [
+      {
+        name: 'DBNAME'
+        value: 'servicecontrol'
+      }
+      {
+        name: 'DBSERVER'
+        value: sql.properties.fullyQualifiedDomainName
+      }
+      {
+        name: 'PRINCIPALTYPE'
+        value: 'ServicePrincipal'
+      }
+      {
+        name: 'PRINCIPALNAME'
+        value: principalName
+      }
+      {
+        name: 'ID'
+        value: mi.properties.clientId
+      }
+    ]
+    scriptContent: '\$sqlServerFqdn = "\$env:DBSERVER"\r\n\$sqlDatabaseName = "\$env:DBNAME"\r\n\$principalName = "\$env:PRINCIPALNAME"\r\n\$id = "\$env:ID"\r\n\r\n# The principal name is interpolated into a T-SQL string literal below. For a user principal\r\n# it is a UPN, which can legitimately contain an apostrophe (for example o\'brien@contoso.com),\r\n# so double it up to keep the literal well formed.\r\n\$escapedPrincipalName = \$principalName.Replace("\'", "\'\'")\r\n\r\n\$sqlCmd = @"\r\nDECLARE @name SYSNAME = \'\$escapedPrincipalName\';\r\nDECLARE @id UNIQUEIDENTIFIER = \'\$id\';\r\n\r\n-- The SID of an Entra principal is the raw bytes of its object id. @castId is that same\r\n-- value rendered as the 0x... literal that CREATE USER ... WITH SID requires.\r\nDECLARE @sid VARBINARY(16) = CONVERT(VARBINARY(16), @id);\r\nDECLARE @castId NVARCHAR(MAX) = CONVERT(VARCHAR(MAX), @sid, 1);\r\n\r\n-- Reconciliation below can drop and recreate the principal, so run the whole sequence as a\r\n-- single unit. XACT_ABORT rolls the transaction back on any error, so a failure between\r\n-- DROP USER and CREATE USER cannot leave the database with no user for this identity.\r\nSET XACT_ABORT ON;\r\nBEGIN TRANSACTION;\r\n\r\n-- Only external (Entra) users are considered, because that is the only kind this script\r\n-- creates. sys.database_principals also holds SQL users, Windows users, roles and dbo, and\r\n-- any of those sharing this name would have a different sid and so look stale - dropping a\r\n-- principal we do not own, along with its permissions. Ignoring them leaves @existingSid\r\n-- null, so CREATE USER below fails with \'Msg 15023: User already exists in current\r\n-- database\', which is a visible failure rather than a destructive one.\r\nDECLARE @existingSid VARBINARY(85) = (SELECT sid FROM sys.database_principals WHERE name = @name AND type = \'E\');\r\n\r\n-- A user left over from an earlier deployment can carry a stale SID, because deleting and\r\n-- recreating a managed identity keeps the name but changes the object id. Granting a role to\r\n-- that principal would report success while the application still failed to log in, so drop\r\n-- it and let it be recreated against the identity we were actually given.\r\nIF @existingSid IS NOT NULL AND @existingSid <> @sid\r\nBEGIN\r\n    -- QUOTENAME escapes any \']\' in the identifier, which a raw \'[\' + @name + \']\' would not.\r\n    DECLARE @dropCmd NVARCHAR(MAX) = N\'DROP USER \' + QUOTENAME(@name);\r\n    EXEC (@dropCmd);\r\n    SET @existingSid = NULL;\r\nEND\r\n\r\n-- Only create the user when it is missing. This script is re-executed on redeploys, and the\r\n-- retry loop below can also re-run this batch after a transient failure that occurred *after*\r\n-- the user was already created. An unguarded CREATE USER would then fail with\r\n-- \'Msg 15023: User already exists in current database\', turning a transient error into a\r\n-- permanent deployment failure.\r\nIF @existingSid IS NULL\r\nBEGIN\r\n    -- Construct command: CREATE USER [@name] WITH SID = @castId, TYPE = E;\r\n    DECLARE @cmd NVARCHAR(MAX) = N\'CREATE USER \' + QUOTENAME(@name) + N\' WITH SID = \' + @castId + N\', TYPE = E;\'\r\n    EXEC (@cmd);\r\nEND\r\n\r\n-- Assign roles to the user. ALTER ROLE ... ADD MEMBER is a no-op when the principal is already a member.\r\nDECLARE @role1 NVARCHAR(MAX) = N\'ALTER ROLE db_owner ADD MEMBER \' + QUOTENAME(@name);\r\nEXEC (@role1);\r\n\r\nCOMMIT TRANSACTION;\r\n\r\n"@\r\n# Note: the string terminator must not have whitespace before it, therefore it is not indented.\r\n\r\nWrite-Host \$sqlCmd\r\n\r\n# This script deliberately avoids the SqlServer PowerShell module (Invoke-Sqlcmd). The Azure\r\n# deployment script host imports the Az modules before running user scripts, and Az.Resources\r\n# ships Microsoft.Extensions.Caching.Memory 2.2.0. Importing SqlServer afterwards makes its\r\n# Always Encrypted Azure Key Vault provider - which is registered unconditionally on the first\r\n# Invoke-Sqlcmd call, even though nothing here uses Always Encrypted - bind against that older\r\n# assembly and fail with:\r\n#   System.MissingMethodException: Method not found: \'Void Microsoft.Extensions.Caching.Memory.MemoryCache..ctor(\r\n#     Microsoft.Extensions.Options.IOptions`1<Microsoft.Extensions.Caching.Memory.MemoryCacheOptions>)\'.\r\n# Both published SqlServer module versions have hit this class of conflict at some point, and\r\n# upstream tracks the real fix - proper assembly load context isolation - in\r\n# https://github.com/microsoft/SQLServerPSModule/issues/31, which is still open. Pinning a module\r\n# version only works against one combination of Az module and .NET runtime versions in the image:\r\n# 22.3.0 worked until this image bumped its Az modules, and 22.4.5.1 could not load on the older\r\n# .NET 6 based images (https://github.com/microsoft/aspire/issues/9926). Rather than track that\r\n# matrix, use System.Data.SqlClient, which ships in-box with PowerShell in the\r\n# azuredeploymentscripts-powershell images, together with a managed identity access token.\r\n# Nothing here needs Always Encrypted. See https://github.com/microsoft/aspire/issues/18892.\r\n# The token audience is cloud specific - US Gov uses database.usgovcloudapi.net and China uses\r\n# database.chinacloudapi.cn - so derive it from the deployment script\'s Az context rather than\r\n# assuming public cloud. The previous Invoke-Sqlcmd implementation used\r\n# \'Authentication=Active Directory Default\', which let the driver resolve this automatically.\r\n\$sqlDnsSuffix = (Get-AzContext).Environment.SqlDatabaseDnsSuffix\r\nif ([string]::IsNullOrWhiteSpace(\$sqlDnsSuffix)) {\r\n    \$sqlDnsSuffix = ".database.windows.net"\r\n}\r\n\$sqlAudience = "https://" + \$sqlDnsSuffix.TrimStart(\'.\') + "/"\r\n\r\n\$connectionString = "Server=tcp:\${sqlServerFqdn},1433;Initial Catalog=\${sqlDatabaseName};Encrypt=True;TrustServerCertificate=False;"\r\n\r\n\$maxRetries = 5\r\n\$retryDelay = 60\r\n\$attempt = 0\r\n\$success = \$false\r\n\r\nwhile (-not \$success -and \$attempt -lt \$maxRetries) {\r\n    \$attempt++\r\n    Write-Host "Attempt \$attempt of \$maxRetries..."\r\n    \$connection = \$null\r\n    try {\r\n        # Acquired inside the loop so a transient token failure is retried like any other\r\n        # failure, rather than aborting the script before the first attempt.\r\n        \$tokenResponse = Get-AzAccessToken -ResourceUrl \$sqlAudience\r\n\r\n        # Az.Accounts 5.x returns the token as a SecureString, earlier majors return a plain string.\r\n        \$accessToken = if (\$tokenResponse.Token -is [System.Security.SecureString]) {\r\n            [System.Net.NetworkCredential]::new("", \$tokenResponse.Token).Password\r\n        } else {\r\n            \$tokenResponse.Token\r\n        }\r\n\r\n        \$connection = New-Object System.Data.SqlClient.SqlConnection\r\n        \$connection.ConnectionString = \$connectionString\r\n        \$connection.AccessToken = \$accessToken\r\n        \$connection.Open()\r\n\r\n        \$command = \$connection.CreateCommand()\r\n        \$command.CommandText = \$sqlCmd\r\n        [void]\$command.ExecuteNonQuery()\r\n\r\n        \$success = \$true\r\n        Write-Host "SQL command succeeded on attempt \$attempt."\r\n    } catch {\r\n        Write-Host "Attempt \$attempt failed: \$_"\r\n        if (\$attempt -lt \$maxRetries) {\r\n            Write-Host "Retrying in \$retryDelay seconds..."\r\n            Start-Sleep -Seconds \$retryDelay\r\n        } else {\r\n            throw\r\n        }\r\n    } finally {\r\n        if (\$null -ne \$connection) {\r\n            \$connection.Dispose()\r\n        }\r\n    }\r\n}'
+  }
+}
+==
+File: particular-error/particular-error.bicep
+==
+@description('The location for the resource(s) to be deployed.')
+param location string = resourceGroup().location
+
+param aca_outputs_azure_container_apps_environment_default_domain string
+
+param aca_outputs_azure_container_apps_environment_id string
+
+param servicecontrol_identity_outputs_id string
+
+param sql_outputs_sqlserverfqdn string
+
+@secure()
+param particular_license_value string
+
+param servicecontrol_identity_outputs_clientid string
+
+param aca_outputs_volumes_particular_error_0 string
+
+resource particular_error 'Microsoft.App/containerApps@2025-07-01' = {
+  name: 'particular-error'
+  location: location
+  properties: {
+    configuration: {
+      secrets: [
+        {
+          name: 'particularsoftware-license'
+          value: particular_license_value
+        }
+      ]
+      activeRevisionsMode: 'Single'
+      ingress: {
+        external: false
+        targetPort: 33333
+        transport: 'http'
+      }
+    }
+    environmentId: aca_outputs_azure_container_apps_environment_id
+    template: {
+      containers: [
+        {
+          image: 'particular/servicecontrol:latest'
+          name: 'particular-error'
+          args: [
+            '--setup-and-run'
+          ]
+          env: [
+            {
+              name: 'STORAGETYPE'
+              value: 'SQLServer'
+            }
+            {
+              name: 'DATABASE_CONNECTIONSTRING'
+              value: 'Server=tcp:${sql_outputs_sqlserverfqdn},1433;Encrypt=True;Authentication="Active Directory Default";Database=servicecontrol'
+            }
+            {
+              name: 'REMOTEINSTANCES'
+              value: '[{"api_uri": "${'https://particular-audit.internal.${aca_outputs_azure_container_apps_environment_default_domain}'}"}]'
+            }
+            {
+              name: 'PARTICULARSOFTWARE_LICENSE'
+              secretRef: 'particularsoftware-license'
+            }
+            {
+              name: 'TRANSPORTTYPE'
+              value: 'SQLServer'
+            }
+            {
+              name: 'CONNECTIONSTRING'
+              value: 'Name=transport-connection'
+            }
+            {
+              name: 'SERVICEBUS_ERRORQUEUE'
+              value: 'error'
+            }
+            {
+              name: 'MESSAGEBODY_STORAGETYPE'
+              value: 'FileSystem'
+            }
+            {
+              name: 'MESSAGEBODY_FILESYSTEM_STORAGEPATH'
+              value: '/home/app/bodies'
+            }
+            {
+              name: 'AZURE_CLIENT_ID'
+              value: servicecontrol_identity_outputs_clientid
+            }
+            {
+              name: 'AZURE_TOKEN_CREDENTIALS'
+              value: 'ManagedIdentityCredential'
+            }
+          ]
+          volumeMounts: [
+            {
+              volumeName: 'v0'
+              mountPath: '/home/app'
+            }
+          ]
+        }
+      ]
+      scale: {
+        minReplicas: 1
+      }
+      volumes: [
+        {
+          name: 'v0'
+          storageType: 'AzureFile'
+          storageName: aca_outputs_volumes_particular_error_0
+        }
+      ]
+    }
+  }
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${servicecontrol_identity_outputs_id}': { }
+    }
+  }
+}
+==
+File: servicecontrol-identity/servicecontrol-identity.bicep
+==
+@description('The location for the resource(s) to be deployed.')
+param location string = resourceGroup().location
+
+resource servicecontrol_identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = {
+  name: take('servicecontrol_identity-${uniqueString(resourceGroup().id)}', 128)
+  location: location
+}
+
+output id string = servicecontrol_identity.id
+
+output clientId string = servicecontrol_identity.properties.clientId
+
+output principalId string = servicecontrol_identity.properties.principalId
+
+output principalName string = servicecontrol_identity.name
+
+output name string = servicecontrol_identity.name
+==
+File: sql/sql.bicep
+==
+@description('The location for the resource(s) to be deployed.')
+param location string = resourceGroup().location
+
+resource sqlServerAdminManagedIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = {
+  name: take('sql-admin-${uniqueString(resourceGroup().id)}', 63)
+  location: location
+}
+
+resource sql 'Microsoft.Sql/servers@2023-08-01' = {
+  name: take('sql-${uniqueString(resourceGroup().id)}', 63)
+  location: location
+  properties: {
+    administrators: {
+      administratorType: 'ActiveDirectory'
+      login: sqlServerAdminManagedIdentity.name
+      sid: sqlServerAdminManagedIdentity.properties.principalId
+      tenantId: subscription().tenantId
+      azureADOnlyAuthentication: true
+    }
+    minimalTlsVersion: '1.2'
+    publicNetworkAccess: 'Enabled'
+    version: '12.0'
+  }
+  tags: {
+    'aspire-resource-name': 'sql'
+  }
+}
+
+resource sqlFirewallRule_AllowAllAzureIps 'Microsoft.Sql/servers/firewallRules@2023-08-01' = {
+  name: 'AllowAllAzureIps'
+  properties: {
+    endIpAddress: '0.0.0.0'
+    startIpAddress: '0.0.0.0'
+  }
+  parent: sql
+}
+
+resource servicecontrol 'Microsoft.Sql/servers/databases@2023-08-01' = {
+  name: 'servicecontrol'
+  location: location
+  properties: {
+    freeLimitExhaustionBehavior: 'AutoPause'
+    useFreeLimit: true
+  }
+  sku: {
+    name: 'GP_S_Gen5_2'
+  }
+  parent: sql
+}
+
+output sqlServerFqdn string = sql.properties.fullyQualifiedDomainName
+
+output name string = sql.name
+
+output id string = sql.id
+
+output sqlServerAdminName string = sql.properties.administrators.login
+==
