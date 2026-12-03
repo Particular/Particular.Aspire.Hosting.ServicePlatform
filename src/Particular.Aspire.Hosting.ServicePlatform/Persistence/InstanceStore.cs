@@ -15,7 +15,7 @@ sealed class InstanceStore
     // ServiceControl's default for Audit instances. Error instances default to the connection's default schema.
     internal const string AuditDefaultSchema = "sc_audit";
 
-    InstanceStore(IResource persistence, string schema, IMessageBodyStorageProvider persistenceBodyStorage)
+    InstanceStore(IResource persistence, string schema, MessageBodyStorageProvider persistenceBodyStorage)
     {
         Persistence = persistence;
         Schema = schema;
@@ -27,7 +27,7 @@ sealed class InstanceStore
     public string Schema { get; }
 
     // The message body storage set when the persistence was registered, for instances that don't set their own
-    public IMessageBodyStorageProvider PersistenceBodyStorage { get; }
+    public MessageBodyStorageProvider PersistenceBodyStorage { get; }
 
     // Names below use lowercase letters, digits and single hyphens, which are valid in a volume name, an Azure Blob
     // container name and an S3 key prefix.

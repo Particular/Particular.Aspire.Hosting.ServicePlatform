@@ -16,22 +16,20 @@ using Persistence;
 /// <see cref="MessageBodyStorageAzureBlob"/> or <see cref="MessageBodyStorageS3"/> location instead.
 /// </remarks>
 /// <param name="volumeName">The volume name. When not provided, the name is derived from the persistence resource and the schema.</param>
-public sealed class MessageBodyStorageFileSystem(string? volumeName = null) : IMessageBodyStorageProvider
+public sealed class MessageBodyStorageFileSystem(string? volumeName = null) : MessageBodyStorageProvider
 {
     // The images run as a non-root user that owns its home directory. A volume mounted there takes that ownership when it's
     // created, so the user can write to it. A volume mounted at a path the image doesn't have is owned by root instead.
     internal const string MountPath = "/home/app";
     internal const string StoragePath = MountPath + "/bodies";
 
-    internal bool HasExplicitLocation => volumeName is not null;
+    internal override bool HasExplicitLocation => volumeName is not null;
 
-    // Identifies where the bodies of a store go, so the locations of instances can be compared. A generated volume name starts
-    // with the application's name, so it can't be the same as an explicit one.
-    internal string Location(InstanceStore store) =>
+    // A generated volume name starts with the application's name, so it can't be the same as an explicit one
+    internal override string Location(InstanceStore store) =>
         volumeName is not null ? $"volume:{volumeName}" : $"generated-volume:{store.Name}";
 
-    /// <inheritdoc />
-    public void ApplyTo(IResourceBuilder<ContainerResource> instance)
+    internal override void ApplyTo(IResourceBuilder<ContainerResource> instance)
     {
         ArgumentNullException.ThrowIfNull(instance);
 

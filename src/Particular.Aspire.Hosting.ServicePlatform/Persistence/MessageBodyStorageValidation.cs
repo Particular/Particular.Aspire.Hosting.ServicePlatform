@@ -32,11 +32,6 @@ static class MessageBodyStorageValidation
             var sharing = store.ToList();
             var first = sharing[0];
 
-            if (sharing.Any(instance => instance.Location is null))
-            {
-                continue;
-            }
-
             if (sharing.Select(instance => instance.Location).Distinct().Count() > 1)
             {
                 logger.LogWarning(
@@ -58,7 +53,7 @@ static class MessageBodyStorageValidation
 
         // Retention deletes bodies by time period for the whole location, so instances in different stores must not share one.
         // That happens when they're given the same name, or when different schema names reduce to the same derived name.
-        foreach (var location in instances.Where(instance => instance.Location is not null).GroupBy(instance => instance.Location))
+        foreach (var location in instances.GroupBy(instance => instance.Location))
         {
             var stores = location.GroupBy(instance => instance.StoreKey).ToList();
             if (stores.Count > 1)
@@ -88,20 +83,13 @@ static class MessageBodyStorageValidation
     static string Names(IEnumerable<StoredInstance> instances) =>
         string.Join(", ", instances.Select(instance => $"'{instance.Resource.Name}'"));
 
-    sealed record StoredInstance(IResource Resource, InstanceStore Store, IMessageBodyStorageProvider BodyStorage)
+    sealed record StoredInstance(IResource Resource, InstanceStore Store, MessageBodyStorageProvider BodyStorage)
     {
         // The same as InstanceStore.IsSameStoreAs: resource names are unique ignoring case, and schemas are compared ignoring case
         public (string Persistence, string Schema) StoreKey { get; } =
             (Store.Persistence.Name.ToUpperInvariant(), Store.Schema.ToUpperInvariant());
 
-        // Null for a provider implemented outside this assembly, whose location is unknown, so it isn't compared
-        public string? Location { get; } = BodyStorage switch
-        {
-            MessageBodyStorageFileSystem fileSystem => fileSystem.Location(Store),
-            MessageBodyStorageAzureBlob azureBlob => azureBlob.Location(Store),
-            MessageBodyStorageS3 s3 => s3.Location(Store),
-            _ => null
-        };
+        public string Location { get; } = BodyStorage.Location(Store);
 
         public static StoredInstance? TryCreate(IResource resource) =>
             InstanceStore.TryResolve(resource, out var store)

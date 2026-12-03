@@ -22,16 +22,12 @@ sealed class PlatformTopologyEventingSubscriber(
     ILogger<PlatformTopologyEventingSubscriber> logger)
     : IDistributedApplicationEventingSubscriber
 {
-    bool isPublishMode;
-
     public Task SubscribeAsync(
         IDistributedApplicationEventing eventing,
         DistributedApplicationExecutionContext executionContext,
         CancellationToken cancellationToken = default)
     {
-        isPublishMode = executionContext.IsPublishMode;
-
-        eventing.Subscribe<BeforeStartEvent>(OnBeforeStart);
+        eventing.Subscribe<BeforeStartEvent>((evt, token) => OnBeforeStart(evt, executionContext.IsPublishMode, token));
         eventing.Subscribe<ResourceReadyEvent>(OnResourceReady);
         eventing.Subscribe<ResourceStoppedEvent>(OnResourceStopped);
         return Task.CompletedTask;
@@ -39,16 +35,16 @@ sealed class PlatformTopologyEventingSubscriber(
 
     // BeforeStartEvent fires after all resources are registered but before the orchestrator launches any.
     // DistributedApplicationModel is only reachable via evt.Services (the app DI container), not on the event itself.
-    async Task OnBeforeStart(BeforeStartEvent evt, CancellationToken cancellationToken)
+    async Task OnBeforeStart(BeforeStartEvent evt, bool isPublishMode, CancellationToken cancellationToken)
     {
         var model = evt.Model;
         foreach (var platform in model.Resources.OfType<ParticularPlatformResource>())
         {
-            await Configure(model, platform, cancellationToken).ConfigureAwait(false);
+            await Configure(model, platform, isPublishMode, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    async Task Configure(DistributedApplicationModel model, ParticularPlatformResource platform, CancellationToken cancellationToken)
+    async Task Configure(DistributedApplicationModel model, ParticularPlatformResource platform, bool isPublishMode, CancellationToken cancellationToken)
     {
         var children = FindChildren(model, platform).ToList();
 

@@ -5,13 +5,13 @@ using MessageBodyStorage;
 
 sealed class SqlServerPlatformPersistenceAnnotation(
     IResourceWithConnectionString connectionString,
-    IMessageBodyStorageProvider messageBodyStorage) : IRelationalPlatformPersistenceAnnotation
+    MessageBodyStorageProvider messageBodyStorage) : IRelationalPlatformPersistenceAnnotation
 {
     public IResource Resource { get; } = connectionString;
 
     public string DefaultSchema => "dbo";
 
-    public IMessageBodyStorageProvider MessageBodyStorage { get; } = messageBodyStorage;
+    public MessageBodyStorageProvider MessageBodyStorage { get; } = messageBodyStorage;
 
     void IPlatformPersistenceAnnotation.ApplyConfig(EnvironmentCallbackContext context)
     {

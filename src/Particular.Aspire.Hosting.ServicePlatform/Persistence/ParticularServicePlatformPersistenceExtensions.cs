@@ -63,16 +63,17 @@ public static class ParticularServicePlatformPersistenceExtensions
         /// https://docs.particular.net/servicecontrol/storage/sqlserver/
         /// </remarks>
         /// <param name="persistence">The connection string resource for the database, for example from <c>AddConnectionString</c> or <c>AddAzureSqlServer().AddDatabase()</c>.</param>
-        /// <param name="messageBodyStorage">Where the instances that use the database store message bodies, unless they set their own with <c>WithMessageBodyStorage</c>. See <see cref="IMessageBodyStorageProvider"/> for how to choose.</param>
+        /// <param name="messageBodyStorage">Where the instances that use the database store message bodies, unless they set their own with <c>WithMessageBodyStorage</c>. See <see cref="MessageBodyStorageProvider"/> for how to choose.</param>
         /// <returns>The configured platform resource</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="persistence"/> or <paramref name="messageBodyStorage"/> is null.</exception>
         /// <exception cref="ArgumentException">Thrown if <paramref name="messageBodyStorage"/> names its volume, container or key prefix.</exception>
         public IResourceBuilder<ParticularPlatformResource> WithPersistenceSqlServer<TConnection>(
             IResourceBuilder<TConnection> persistence,
-            IMessageBodyStorageProvider messageBodyStorage)
+            MessageBodyStorageProvider messageBodyStorage)
             where TConnection : IResourceWithConnectionString
         {
             ArgumentNullException.ThrowIfNull(persistence);
+            ArgumentNullException.ThrowIfNull(messageBodyStorage);
             ThrowIfLocationIsNamed(messageBodyStorage);
 
             return platform
@@ -88,18 +89,19 @@ public static class ParticularServicePlatformPersistenceExtensions
         /// https://docs.particular.net/servicecontrol/storage/postgresql/
         /// </remarks>
         /// <param name="persistence">The connection string resource for the database, for example from <c>AddPostgres().AddDatabase()</c> or <c>AddConnectionString</c>.</param>
-        /// <param name="messageBodyStorage">Where the instances that use the database store message bodies, unless they set their own with <c>WithMessageBodyStorage</c>. See <see cref="IMessageBodyStorageProvider"/> for how to choose.</param>
+        /// <param name="messageBodyStorage">Where the instances that use the database store message bodies, unless they set their own with <c>WithMessageBodyStorage</c>. See <see cref="MessageBodyStorageProvider"/> for how to choose.</param>
         /// <param name="configure">Callback for configuring token authentication. See <see cref="PostgreSqlPersistenceSettings"/>.</param>
         /// <returns>The configured platform resource</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="persistence"/> or <paramref name="messageBodyStorage"/> is null.</exception>
         /// <exception cref="ArgumentException">Thrown if <paramref name="messageBodyStorage"/> names its volume, container or key prefix, or if <see cref="PostgreSqlPersistenceSettings.Username"/> or <see cref="PostgreSqlPersistenceSettings.TokenScope"/> is set without the token authentication method it applies to.</exception>
         public IResourceBuilder<ParticularPlatformResource> WithPersistencePostgreSql<TConnection>(
             IResourceBuilder<TConnection> persistence,
-            IMessageBodyStorageProvider messageBodyStorage,
+            MessageBodyStorageProvider messageBodyStorage,
             Action<PostgreSqlPersistenceSettings>? configure = null)
             where TConnection : IResourceWithConnectionString
         {
             ArgumentNullException.ThrowIfNull(persistence);
+            ArgumentNullException.ThrowIfNull(messageBodyStorage);
             ThrowIfLocationIsNamed(messageBodyStorage);
 
             var settings = new PostgreSqlPersistenceSettings();
@@ -134,19 +136,9 @@ public static class ParticularServicePlatformPersistenceExtensions
     // not share a location, because retention deletes bodies by time period for the whole location, including those of the other
     // schema (see InstanceStore). So it can't name the location, which each schema derives instead. A named location can be set
     // on an instance.
-    static void ThrowIfLocationIsNamed(IMessageBodyStorageProvider messageBodyStorage, [CallerArgumentExpression(nameof(messageBodyStorage))] string? paramName = null)
+    static void ThrowIfLocationIsNamed(MessageBodyStorageProvider messageBodyStorage, [CallerArgumentExpression(nameof(messageBodyStorage))] string? paramName = null)
     {
-        ArgumentNullException.ThrowIfNull(messageBodyStorage, paramName);
-
-        var hasExplicitLocation = messageBodyStorage switch
-        {
-            MessageBodyStorageFileSystem fileSystem => fileSystem.HasExplicitLocation,
-            MessageBodyStorageAzureBlob azureBlob => azureBlob.HasExplicitLocation,
-            MessageBodyStorageS3 s3 => s3.HasExplicitLocation,
-            _ => false
-        };
-
-        if (hasExplicitLocation)
+        if (messageBodyStorage.HasExplicitLocation)
         {
             throw new ArgumentException(
                 "The message body storage of a database is used by the instances in all its schemas, so it can't name the volume, container or key prefix. " +
