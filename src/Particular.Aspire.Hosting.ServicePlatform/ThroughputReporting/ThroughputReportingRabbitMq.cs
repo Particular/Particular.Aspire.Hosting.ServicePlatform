@@ -1,6 +1,7 @@
 namespace Particular.Aspire.Hosting.ServicePlatform.ThroughputReporting;
 
 using System;
+using Particular.Obsoletes;
 using global::Aspire.Hosting;
 using global::Aspire.Hosting.ApplicationModel;
 using Platform;
@@ -15,7 +16,8 @@ using Transport;
 /// and <c>ManagementApiPassword</c> in a key/value transport connection string.
 /// https://docs.particular.net/servicecontrol/transports#rabbitmq
 /// </remarks>
-[Obsolete("ServiceControl 6.5 and later ignore these settings. Usage reporting uses the RabbitMQ management API of the transport: call WithManagementPlugin() on Aspire's RabbitMQ resource, or set ManagementApiUrl, ManagementApiUserName, and ManagementApiPassword in a key/value transport connection string.")]
+[ObsoleteMetadata(Message = "ServiceControl 6.5 and later ignore these settings. Usage reporting uses the RabbitMQ management API of the transport: call WithManagementPlugin() on Aspire's RabbitMQ resource, or set ManagementApiUrl, ManagementApiUserName, and ManagementApiPassword in a key/value transport connection string", TreatAsErrorFromVersion = "2", RemoveInVersion = "3")]
+[Obsolete("ServiceControl 6.5 and later ignore these settings. Usage reporting uses the RabbitMQ management API of the transport: call WithManagementPlugin() on Aspire's RabbitMQ resource, or set ManagementApiUrl, ManagementApiUserName, and ManagementApiPassword in a key/value transport connection string. Will be treated as an error from version 2.0.0. Will be removed in version 3.0.0.", false)]
 public sealed class ThroughputReportingRabbitMq : IThroughputReportingProvider
 {
     readonly IExpressionValue? apiUrl;
