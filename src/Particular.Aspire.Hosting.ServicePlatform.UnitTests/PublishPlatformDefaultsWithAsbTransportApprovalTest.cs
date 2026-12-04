@@ -9,9 +9,10 @@ public class PublishPlatformDefaultsWithAsbTransportApprovalTest : AspireApplica
     {
         builder.AddDockerComposeEnvironment("compose");
 
-        builder
+        var platform = builder
             .AddParticularPlatform("particular")
-            .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"))
-            .AddDefaultComponents();
+            .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
+        platform.AddPersistenceRavenDb("particular-persistence");
+        platform.AddDefaultComponents();
     }
 }

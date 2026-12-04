@@ -11,8 +11,9 @@ public class PublishPlatformDefaultsWithEndpointApprovalTest : AspireApplication
 
         var platform = builder
             .AddParticularPlatform("particular")
-            .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"))
-            .AddDefaultComponents();
+            .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
+        platform.AddPersistenceRavenDb("particular-persistence");
+        platform.AddDefaultComponents();
 
         builder.AddContainer("endpoint", "endpoint_image")
             .WithParticularPlatform(platform);

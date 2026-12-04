@@ -11,8 +11,9 @@ public class PublishPlatformDefaultsWithMultipleEndpointsApprovalTest : AspireAp
 
         var platform = builder
             .AddParticularPlatform("particular")
-            .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"))
-            .AddDefaultComponents();
+            .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
+        platform.AddPersistenceRavenDb("particular-persistence");
+        platform.AddDefaultComponents();
 
         builder.AddContainer("endpoint-one", "endpoint_image_one")
             .WithParticularPlatform(platform);

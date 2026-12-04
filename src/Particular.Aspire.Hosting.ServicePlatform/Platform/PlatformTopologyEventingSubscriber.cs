@@ -50,7 +50,6 @@ sealed class PlatformTopologyEventingSubscriber(
 
         await ValidateTopology(platform, children, cancellationToken).ConfigureAwait(false);
         ValidateContainerImageVersionAlignment(platform, children);
-        WarnIfPersistenceIsDefault(platform);
         MessageBodyStorageValidation.Validate(model, platform, isPublishMode, logger);
         await ValidateLicense(platform, cancellationToken).ConfigureAwait(false);
 
@@ -179,20 +178,6 @@ sealed class PlatformTopologyEventingSubscriber(
                 "Platform '{Platform}' has mismatched ServiceControl container image versions: {Details}. " +
                 "All ServiceControl components should use the same version to ensure compatibility.",
                 platform.Name, details);
-        }
-    }
-
-    // AddDefaultComponents adds a RavenDB persistence when none is registered. From the next major version it throws
-    // instead, so users who rely on it hear about it before then.
-    void WarnIfPersistenceIsDefault(ParticularPlatformResource platform)
-    {
-        if (platform.TryGetLastAnnotation<DefaultPersistenceAnnotation>(out var defaultPersistence))
-        {
-            logger.LogWarning(
-                "No persistence is registered for platform '{Platform}', so AddDefaultComponents added a RavenDB persistence. " +
-                "From the next major version, AddDefaultComponents doesn't add one, and throws instead. " +
-                "Register the persistence before calling AddDefaultComponents, for example with AddPersistenceRavenDb(\"{Persistence}\"), which adds the same RavenDB persistence.",
-                platform.Name, defaultPersistence.Persistence.Name);
         }
     }
 

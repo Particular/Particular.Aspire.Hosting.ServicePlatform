@@ -283,10 +283,11 @@ public class LicensingTests
 
         builder.Services.AddLogging(logging => logging.AddProvider(new FakeLoggerProvider(collector)));
 
-        builder
+        var platform = builder
             .AddParticularPlatform("particular")
-            .WithLicenseFromFile("this/path/does/not/exist.xml")
-            .AddDefaultComponents();
+            .WithLicenseFromFile("this/path/does/not/exist.xml");
+        platform.AddPersistenceRavenDb("particular-persistence");
+        platform.AddDefaultComponents();
 
         var app = builder.Build();
         await app.RunAsync(cancellationToken).ConfigureAwait(false);
@@ -309,10 +310,11 @@ public class LicensingTests
 
         builder.Services.AddLogging(logging => logging.AddProvider(new FakeLoggerProvider(collector)));
 
-        builder
+        var platform = builder
             .AddParticularPlatform("particular")
-            .WithLicenseFromText(ServicePlatformDefaultLicense.TrialLicensePlaceholder)
-            .AddDefaultComponents();
+            .WithLicenseFromText(ServicePlatformDefaultLicense.TrialLicensePlaceholder);
+        platform.AddPersistenceRavenDb("particular-persistence");
+        platform.AddDefaultComponents();
 
         var app = builder.Build();
         await app.RunAsync(cancellationToken).ConfigureAwait(false);
