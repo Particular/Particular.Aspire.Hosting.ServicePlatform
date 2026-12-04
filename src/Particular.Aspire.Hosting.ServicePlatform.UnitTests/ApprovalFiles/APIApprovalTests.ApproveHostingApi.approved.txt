@@ -163,6 +163,7 @@ namespace Particular.Aspire.Hosting.ServicePlatform.ThroughputReporting
         public ThroughputReportingAzureServiceBus(Aspire.Hosting.ApplicationModel.IExpressionValue tenantId, Aspire.Hosting.ApplicationModel.IExpressionValue subscriptionId, Aspire.Hosting.ApplicationModel.IExpressionValue clientId, Aspire.Hosting.ApplicationModel.IExpressionValue clientSecret, Aspire.Hosting.ApplicationModel.IExpressionValue? serviceBusName = null, Aspire.Hosting.ApplicationModel.IExpressionValue? managementUrl = null) { }
         public void ApplyTo(Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ServiceControlErrorInstanceResource> errorInstance) { }
     }
+    [System.Obsolete(@"ServiceControl 6.5 and later ignore these settings. Usage reporting uses the RabbitMQ management API of the transport: call WithManagementPlugin() on Aspire's RabbitMQ resource, or set ManagementApiUrl, ManagementApiUserName, and ManagementApiPassword in a key/value transport connection string. Will be treated as an error from version 2.0.0. Will be removed in version 3.0.0.", false)]
     public sealed class ThroughputReportingRabbitMq : Particular.Aspire.Hosting.ServicePlatform.ThroughputReporting.IThroughputReportingProvider
     {
         public ThroughputReportingRabbitMq(Aspire.Hosting.ApplicationModel.IExpressionValue? apiUrl, Aspire.Hosting.ApplicationModel.IExpressionValue? userName, Aspire.Hosting.ApplicationModel.IExpressionValue? password) { }

@@ -249,7 +249,9 @@ builder.AddProject<Projects.MyWorker>("worker")
     .WithParticularPlatform(platform);
 ```
 
-The matching providers for the other transports are `ThroughputReportingRabbitMq(apiUrl?, userName?, password?)`, `ThroughputReportingAmazonSqs(accessKey?, secretKey?, profile?, region?, prefix?)`, and `ThroughputReportingSqlServer(connectionString?, additionalCatalogs?)`.
+The matching providers for the other transports are `ThroughputReportingAmazonSqs(accessKey?, secretKey?, profile?, region?, prefix?)` and `ThroughputReportingSqlServer(connectionString?, additionalCatalogs?)`.
+
+RabbitMQ needs no throughput reporting provider. Since ServiceControl 6.5, usage reporting reads queue statistics from the RabbitMQ management API of the transport, and the transport requires that API at startup. With Aspire's `AddRabbitMQ(...)`, call `WithManagementPlugin()` on the resource: ServiceControl infers the management URL from the broker host (port 15672, or 15671 with TLS) and reuses the broker credentials. If a RabbitMQ container has no endpoint named `management` and none targeting port 15672 or 15671, the AppHost logs a warning at startup that names the resource. It only warns, because the management API can be exposed in ways the app model doesn't show. `WithTransportRabbitMQ` does not enable the plugin itself, because that would add an `Aspire.Hosting.RabbitMQ` dependency to a package that otherwise takes any `IResourceWithConnectionString`. For an external broker added with `AddConnectionString(...)`, ServiceControl infers the URL the same way. To override it, add the `ManagementApiUrl`, `ManagementApiUserName`, and `ManagementApiPassword` options to a key/value connection string. ServiceControl ignores these options when the connection string is an `amqp://` URI, which is what `AddRabbitMQ(...)` produces. See the [ServiceControl RabbitMQ transport documentation](https://docs.particular.net/servicecontrol/transports#rabbitmq).
 
 ### Late-bound cross-wiring
 
@@ -296,7 +298,7 @@ The Error instance can additionally receive opt-in env vars from caller-chained 
 
 - `WithThroughputQueue(name)` → `LICENSINGCOMPONENT_SERVICECONTROLTHROUGHPUTDATAQUEUE`
 - `WithThroughputReporting(new ThroughputReportingAzureServiceBus(tenantId, subscriptionId, clientId, clientSecret, serviceBusName?, managementUrl?))` → `LICENSINGCOMPONENT_ASB_TENANTID` + `..._SUBSCRIPTIONID` + `..._CLIENTID` + `..._CLIENTSECRET` (and `..._SERVICEBUSNAME` / `..._MANAGEMENTURL` when those optional arguments are supplied)
-- `WithThroughputReporting(new ThroughputReportingRabbitMq(apiUrl?, userName?, password?))` → `LICENSINGCOMPONENT_RABBITMQ_APIURL` + `..._USERNAME` + `..._PASSWORD` (each only when supplied)
+- `WithThroughputReporting(new ThroughputReportingRabbitMq(apiUrl?, userName?, password?))` (obsolete) → `LICENSINGCOMPONENT_RABBITMQ_APIURL` + `..._USERNAME` + `..._PASSWORD` (each only when supplied). ServiceControl 6.5 and later ignore these variables; they only affect pinned older image tags.
 - `WithThroughputReporting(new ThroughputReportingAmazonSqs(accessKey?, secretKey?, profile?, region?, prefix?))` → `LICENSINGCOMPONENT_AMAZONSQS_ACCESSKEY` + `..._SECRETKEY` + `..._PROFILE` + `..._REGION` + `..._PREFIX` (each only when supplied)
 - `WithThroughputReporting(new ThroughputReportingSqlServer(connectionString?, additionalCatalogs?))` → `LICENSINGCOMPONENT_SQLSERVER_CONNECTIONSTRING` + `..._ADDITIONALCATALOGS` (each only when supplied)
 

@@ -10,6 +10,7 @@ using global::Aspire.Hosting.ApplicationModel;
 using global::Aspire.Hosting.Eventing;
 using global::Aspire.Hosting.Lifecycle;
 using Licensing;
+using Transport;
 using Microsoft.Extensions.Logging;
 
 //Validates the platform topology at startup and displays an unhealthy state if no children are defined.
@@ -45,6 +46,11 @@ sealed class PlatformTopologyEventingSubscriber(
 
     async Task Configure(DistributedApplicationModel model, ParticularPlatformResource platform, CancellationToken cancellationToken)
     {
+        if (platform.TryGetLastAnnotation(out IPlatformTransportAnnotation? transport) && transport is RabbitMqTransportAnnotation rabbitMq)
+        {
+            WarnIfRabbitMqManagementApiIsMissing(platform, rabbitMq);
+        }
+
         var children = FindChildren(model, platform).ToList();
 
         await ValidateTopology(platform, children, cancellationToken).ConfigureAwait(false);
@@ -151,6 +157,17 @@ sealed class PlatformTopologyEventingSubscriber(
             {
                 State = new ResourceStateSnapshot(KnownResourceStates.RuntimeUnhealthy, KnownResourceStateStyles.Warn)
             }).ConfigureAwait(false);
+        }
+    }
+
+    void WarnIfRabbitMqManagementApiIsMissing(ParticularPlatformResource platform, RabbitMqTransportAnnotation rabbitMq)
+    {
+        if (rabbitMq.IsManagementApiLikelyMissing(out var container))
+        {
+            logger.LogWarning(
+                "Platform '{Platform}' uses RabbitMQ resource '{RabbitMq}', which does not appear to expose the management API that ServiceControl requires. " +
+                "Call WithManagementPlugin() on the RabbitMQ resource. See https://docs.particular.net/servicecontrol/transports#rabbitmq",
+                platform.Name, container.Name);
         }
     }
 

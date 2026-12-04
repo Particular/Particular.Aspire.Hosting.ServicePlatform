@@ -16,6 +16,7 @@ public class PublishPlatformDefaultsRabbitMqUsageReportingApprovalTest : AspireA
             .AddParticularPlatform("particular")
             .WithTransportRabbitMQ(RabbitMqRouting.ClassicDirectRouting, builder.AddDummyConnectionString("transport-connection"));
 
+#pragma warning disable CS0618 // Verifies the env vars still emitted for pinned pre-6.5 images
         platform
             .AddServiceControlErrorInstance("particular-error", platform.AddPersistenceRavenDb("particular-persistence"))
             .WithThroughputReporting(new ThroughputReportingRabbitMq(
@@ -23,6 +24,7 @@ public class PublishPlatformDefaultsRabbitMqUsageReportingApprovalTest : AspireA
                 ReferenceExpression.Create($"ref-expression"),
                 builder.AddParameter("param", "parameter-value").Resource
             ));
+#pragma warning restore CS0618
 
         platform.AddDefaultComponents();
     }
