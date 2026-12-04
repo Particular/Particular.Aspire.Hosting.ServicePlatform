@@ -4,6 +4,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using global::Aspire.Hosting.ApplicationModel;
+using MessageBodyStorage;
 using Platform;
 
 // The tables a ServiceControl Error or Audit instance stores its data in: a SQL Server or PostgreSQL persistence and a schema.
@@ -14,15 +15,19 @@ sealed class InstanceStore
     // ServiceControl's default for Audit instances. Error instances default to the connection's default schema.
     internal const string AuditDefaultSchema = "sc_audit";
 
-    InstanceStore(IResource persistence, string schema)
+    InstanceStore(IResource persistence, string schema, MessageBodyStorageProvider persistenceBodyStorage)
     {
         Persistence = persistence;
         Schema = schema;
+        PersistenceBodyStorage = persistenceBodyStorage;
     }
 
     public IResource Persistence { get; }
 
     public string Schema { get; }
+
+    // The message body storage set when the persistence was registered, for instances that don't set their own
+    public MessageBodyStorageProvider PersistenceBodyStorage { get; }
 
     // Names below use lowercase letters, digits and single hyphens, which are valid in a volume name, an Azure Blob
     // container name and an S3 key prefix.
@@ -49,7 +54,7 @@ sealed class InstanceStore
                 ? AuditDefaultSchema
                 : relational.DefaultSchema;
 
-        store = new InstanceStore(relational.Resource, schema);
+        store = new InstanceStore(relational.Resource, schema, relational.MessageBodyStorage);
         return true;
     }
 

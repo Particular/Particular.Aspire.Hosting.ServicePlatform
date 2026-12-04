@@ -43,14 +43,9 @@ static class InstanceStorageSettings
             instance.WithEnvironment(PlatformEnvironment.ServiceControl.DatabaseSchema, schema.Schema);
         }
 
-        // Error instances don't start without message body storage, and Audit instances drop large and binary bodies
-        var provider = bodyStorage?.Provider;
-        if (provider is null)
-        {
-            provider = new MessageBodyStorageFileSystem();
-            instance.WithAnnotation(new MessageBodyStorageAnnotation(provider));
-        }
-
+        // The persistence always has message body storage: it's a required argument when SQL Server or PostgreSQL persistence
+        // is registered, so a missing one is a compile-time error rather than an instance that fails to start
+        var provider = bodyStorage?.Provider ?? store.PersistenceBodyStorage;
         provider.ApplyTo(instance);
     }
 

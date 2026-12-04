@@ -21,14 +21,14 @@ public class PublishPlatformPostgreSqlPersistenceApprovalTest : AspireApplicatio
             .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
 
         var database = builder.AddDummyConnectionString("servicecontrol-db");
-        platform.WithPersistencePostgreSql(database);
+        platform.WithPersistencePostgreSql(database, new MessageBodyStorageFileSystem());
 
         // The default container name uses the schema, even though the schema is set afterwards
         var error = platform.AddServiceControlErrorInstance("particular-error", database)
             .WithMessageBodyStorage(MessageBodyStorageAzureBlob.FromServiceUri(blobServiceUri.Resource, blobClientId.Resource))
             .WithDatabaseSchema("errors");
 
-        // These two share the default sc_audit schema, so they share the body volume as well
+        // These two share the default sc_audit schema, so they share the database's body volume as well
         platform.AddServiceControlAuditInstance("particular-audit-one", error, database);
         platform.AddServiceControlAuditInstance("particular-audit-two", error, database);
 

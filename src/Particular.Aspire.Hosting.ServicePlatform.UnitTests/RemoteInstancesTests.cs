@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using global::Aspire.Hosting;
 using global::Aspire.Hosting.ApplicationModel;
+using MessageBodyStorage;
 using NUnit.Framework;
 using TestResources;
 
@@ -25,8 +26,8 @@ public class RemoteInstancesTests
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
             _ = engine == "SqlServer"
-                ? platform.WithPersistenceSqlServer(database)
-                : platform.WithPersistencePostgreSql(database);
+                ? platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem())
+                : platform.WithPersistencePostgreSql(database, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("particular-error", database);
 

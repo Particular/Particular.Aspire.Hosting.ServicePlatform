@@ -40,12 +40,12 @@ public static class AuditInstanceExtensions
 
         /// <summary>
         /// Sets where this audit instance stores message bodies. Applies to SQL Server and PostgreSQL persistence only.
-        /// When not set, bodies are stored on a volume (<see cref="MessageBodyStorageFileSystem"/>).
+        /// When not set, the instance uses the message body storage set when its SQL Server or PostgreSQL persistence was registered.
         /// </summary>
         /// <param name="provider">The message body storage to use (e.g., <see cref="MessageBodyStorageAzureBlob"/>).</param>
         /// <returns>The audit instance resource builder for chaining.</returns>
         /// <exception cref="ArgumentNullException">Thrown if <paramref name="provider"/> is null.</exception>
-        public IResourceBuilder<ServiceControlAuditInstanceResource> WithMessageBodyStorage(IMessageBodyStorageProvider provider)
+        public IResourceBuilder<ServiceControlAuditInstanceResource> WithMessageBodyStorage(MessageBodyStorageProvider provider)
         {
             ArgumentNullException.ThrowIfNull(provider);
             return auditInstance.WithAnnotation(new MessageBodyStorageAnnotation(provider), ResourceAnnotationMutationBehavior.Replace);

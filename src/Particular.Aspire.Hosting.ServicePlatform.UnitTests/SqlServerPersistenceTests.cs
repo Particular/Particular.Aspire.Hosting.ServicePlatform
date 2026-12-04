@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using global::Aspire.Hosting;
 using global::Aspire.Hosting.ApplicationModel;
+using MessageBodyStorage;
 using NUnit.Framework;
 using TestResources;
 
@@ -46,5 +47,5 @@ public class SqlServerPersistenceTests
 
     static Task<DatabaseConnectionStrings> GetDatabaseConnectionStrings<TConnection>(DistributedApplicationBuilder builder, IResourceBuilder<TConnection> database, CancellationToken cancellationToken)
         where TConnection : IResourceWithConnectionString =>
-        PersistenceEnvironment.GetDatabaseConnectionStrings(builder, database, platform => platform.WithPersistenceSqlServer(database), cancellationToken);
+        PersistenceEnvironment.GetDatabaseConnectionStrings(builder, database, platform => platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem()), cancellationToken);
 }

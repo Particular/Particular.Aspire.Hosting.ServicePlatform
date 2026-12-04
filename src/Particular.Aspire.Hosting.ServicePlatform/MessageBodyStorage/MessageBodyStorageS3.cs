@@ -12,7 +12,7 @@ using Persistence;
 /// When no key prefix is provided, the prefix is derived from the persistence resource and the schema, so that instances
 /// sharing a database and schema share a prefix and other instances don't.
 /// </remarks>
-public sealed class MessageBodyStorageS3 : IMessageBodyStorageProvider
+public sealed class MessageBodyStorageS3 : MessageBodyStorageProvider
 {
     readonly IExpressionValue bucketName;
     readonly string? keyPrefix;
@@ -20,6 +20,8 @@ public sealed class MessageBodyStorageS3 : IMessageBodyStorageProvider
     readonly IExpressionValue? serviceUrl;
     readonly IExpressionValue? accessKeyId;
     readonly IExpressionValue? secretAccessKey;
+
+    internal override bool HasExplicitLocation => keyPrefix is not null;
 
     /// <summary>
     /// Creates a new Amazon S3 message body storage provider.
@@ -57,12 +59,11 @@ public sealed class MessageBodyStorageS3 : IMessageBodyStorageProvider
         this.secretAccessKey = secretAccessKey;
     }
 
-    /// <inheritdoc />
-    public void ApplyTo(IResourceBuilder<ContainerResource> instance)
+    internal override void ApplyTo(IResourceBuilder<ContainerResource> instance)
     {
         ArgumentNullException.ThrowIfNull(instance);
 
-        var prefix = keyPrefix ?? $"{InstanceStore.Resolve(instance.Resource).Name}-bodies/";
+        var prefix = keyPrefix ?? DefaultKeyPrefix(InstanceStore.Resolve(instance.Resource));
 
         instance
             .WithEnvironment(PlatformEnvironment.ServiceControl.MessageBody.StorageType, "S3")
@@ -86,4 +87,9 @@ public sealed class MessageBodyStorageS3 : IMessageBodyStorageProvider
                 .WithEnvironment(PlatformEnvironment.ServiceControl.MessageBody.S3SecretAccessKey, secretAccessKey);
         }
     }
+
+    internal override string Location(InstanceStore store) =>
+        $"s3:{serviceUrl?.ValueExpression}:{bucketName.ValueExpression}:{keyPrefix ?? DefaultKeyPrefix(store)}";
+
+    static string DefaultKeyPrefix(InstanceStore store) => $"{store.Name}-bodies/";
 }

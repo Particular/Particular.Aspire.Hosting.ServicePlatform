@@ -3,10 +3,12 @@ namespace Particular.Aspire.Hosting.ServicePlatform.Persistence;
 using System;
 using System.Linq;
 using global::Aspire.Hosting.ApplicationModel;
+using MessageBodyStorage;
 using Transport;
 
 sealed class PostgreSqlPlatformPersistenceAnnotation(
     IResourceWithConnectionString connectionString,
+    MessageBodyStorageProvider messageBodyStorage,
     PostgreSqlTokenAuthentication? tokenAuthentication,
     IExpressionValue? username,
     string? tokenScope) : IRelationalPlatformPersistenceAnnotation
@@ -14,6 +16,8 @@ sealed class PostgreSqlPlatformPersistenceAnnotation(
     public IResource Resource { get; } = connectionString;
 
     public string DefaultSchema => "public";
+
+    public MessageBodyStorageProvider MessageBodyStorage { get; } = messageBodyStorage;
 
     void IPlatformPersistenceAnnotation.ApplyConfig(EnvironmentCallbackContext context)
     {

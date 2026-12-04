@@ -1,9 +1,10 @@
 namespace Particular.Aspire.Hosting.ServicePlatform.UnitTests;
 
 using global::Aspire.Hosting;
+using MessageBodyStorage;
 using TestResources;
 
-// Shows that the default body volumes are published as Azure Files shares
+// Shows that body volumes are published as Azure Files shares, one per container app
 public class PublishPlatformSqlServerPersistenceAzureApprovalTest : AspireApplicationPublishingTestBase
 {
     protected override void BuildApplication(IDistributedApplicationBuilder builder)
@@ -13,7 +14,7 @@ public class PublishPlatformSqlServerPersistenceAzureApprovalTest : AspireApplic
         builder
             .AddParticularPlatform("particular")
             .WithTransportSqlServer(builder.AddDummyConnectionString("transport-connection"))
-            .WithPersistenceSqlServer(builder.AddDummyConnectionString("servicecontrol-db"))
+            .WithPersistenceSqlServer(builder.AddDummyConnectionString("servicecontrol-db"), new MessageBodyStorageFileSystem())
             .AddDefaultComponents();
     }
 }

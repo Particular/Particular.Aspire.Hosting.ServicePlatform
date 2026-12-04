@@ -2,6 +2,7 @@ namespace Particular.Aspire.Hosting.ServicePlatform.UnitTests;
 
 using global::Aspire.Hosting;
 using global::Aspire.Hosting.ApplicationModel;
+using MessageBodyStorage;
 using NUnit.Framework;
 using Persistence;
 using TestResources;
@@ -23,6 +24,7 @@ public class PublishPlatformPostgreSqlTokenAuthenticationApprovalTest(PostgreSql
             .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"))
             .WithPersistencePostgreSql(
                 builder.AddDummyConnectionString("servicecontrol-db", "Host=db.example.com;Database=servicecontrol;SSL Mode=Require"),
+                new MessageBodyStorageFileSystem(),
                 settings =>
                 {
                     settings.TokenAuthentication = tokenAuthentication;

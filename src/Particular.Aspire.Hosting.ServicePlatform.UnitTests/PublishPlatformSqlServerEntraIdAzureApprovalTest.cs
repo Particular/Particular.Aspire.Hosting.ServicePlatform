@@ -2,6 +2,7 @@ namespace Particular.Aspire.Hosting.ServicePlatform.UnitTests;
 
 using global::Aspire.Hosting;
 using global::Aspire.Hosting.Azure;
+using MessageBodyStorage;
 using TestResources;
 
 // Azure SQL with Microsoft Entra ID on Azure Container Apps: the connection string carries Active Directory Default,
@@ -18,7 +19,7 @@ public class PublishPlatformSqlServerEntraIdAzureApprovalTest : AspireApplicatio
         var platform = builder
             .AddParticularPlatform("particular")
             .WithTransportSqlServer(builder.AddDummyConnectionString("transport-connection"))
-            .WithPersistenceSqlServer(database);
+            .WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
 
         var error = platform.AddServiceControlErrorInstance("particular-error", database)
             .WithAzureUserAssignedIdentity(identity);

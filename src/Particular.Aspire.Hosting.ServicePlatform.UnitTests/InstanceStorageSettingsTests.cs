@@ -44,7 +44,7 @@ public class InstanceStorageSettingsTests
         var exception = Assert.ThrowsAsync<InvalidOperationException>(() => Publish(platform =>
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
-            platform.WithPersistenceSqlServer(database);
+            platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("error", database)
                 .WithDatabaseSchema("sc_audit");
@@ -62,8 +62,8 @@ public class InstanceStorageSettingsTests
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
             _ = engine == "SqlServer"
-                ? platform.WithPersistenceSqlServer(database)
-                : platform.WithPersistencePostgreSql(database);
+                ? platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem())
+                : platform.WithPersistencePostgreSql(database, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("error", database);
             platform.AddServiceControlAuditInstance("audit", error, database)
@@ -78,7 +78,7 @@ public class InstanceStorageSettingsTests
         {
             var errorDatabase = platform.ApplicationBuilder.AddDummyConnectionString("error-db");
             var auditDatabase = platform.ApplicationBuilder.AddDummyConnectionString("audit-db");
-            platform.WithPersistenceSqlServer(errorDatabase).WithPersistenceSqlServer(auditDatabase);
+            platform.WithPersistenceSqlServer(errorDatabase, new MessageBodyStorageFileSystem()).WithPersistenceSqlServer(auditDatabase, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("error", errorDatabase)
                 .WithDatabaseSchema("servicecontrol");
@@ -96,7 +96,7 @@ public class InstanceStorageSettingsTests
         {
             var ravenDb = platform.AddPersistenceRavenDb("ravendb");
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
-            platform.WithPersistenceSqlServer(database);
+            platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
 
             // The schema is set while the instance still uses RavenDB
             error = platform.AddServiceControlErrorInstance("error", ravenDb)
