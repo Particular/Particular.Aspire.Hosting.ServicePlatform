@@ -24,6 +24,11 @@ public static class ParticularPlatformExtensions
         /// RavenDB persistence are used. Components that have already been added individually are reused
         /// rather than duplicated.
         /// </summary>
+        /// <remarks>
+        /// Using the default RavenDB persistence logs a warning at startup. From the next major version, the persistence
+        /// must be registered before calling this method, with <c>AddPersistenceRavenDb</c>, <c>WithPersistenceRavenDb</c>,
+        /// <c>WithPersistenceSqlServer</c> or <c>WithPersistencePostgreSql</c>.
+        /// </remarks>
         /// <returns>The platform resource builder for chaining.</returns>
         public IResourceBuilder<ParticularPlatformResource> AddDefaultComponents()
         {
@@ -41,7 +46,7 @@ public static class ParticularPlatformExtensions
             var persistence = platformPersistenceAnnotations switch
             {
                 [var persistenceAnnotation] => platform.ApplicationBuilder.CreateResourceBuilder(persistenceAnnotation.Resource),
-                [] => platform.AddPersistenceRavenDb(platform.Resource.Name + "-persistence"),
+                [] => AddDefaultPersistence(),
                 _ => throw new ArgumentException("Multiple persistence annotations found for platform resource, default setup cannot continue"),
             };
 
@@ -76,6 +81,15 @@ public static class ParticularPlatformExtensions
                     [] => factory(),
                     _ => throw new Exception("More than one instance of " + typeof(T).Name + " found, cannot determine which one to use for default wiring")
                 };
+            }
+
+            // Removed in the next major version, when AddDefaultComponents requires a registered persistence. Until then,
+            // the platform is marked, so that it warns at startup.
+            IResourceBuilder<RavenDbPlatformPersistenceResource> AddDefaultPersistence()
+            {
+                var ravenDb = platform.AddPersistenceRavenDb(platform.Resource.Name + "-persistence");
+                platform.WithAnnotation(new DefaultPersistenceAnnotation(ravenDb.Resource));
+                return ravenDb;
             }
         }
 
