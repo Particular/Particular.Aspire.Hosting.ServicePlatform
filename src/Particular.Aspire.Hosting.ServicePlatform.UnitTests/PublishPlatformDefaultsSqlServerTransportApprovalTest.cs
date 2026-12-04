@@ -14,8 +14,9 @@ public class PublishPlatformDefaultsSqlServerTransportApprovalTest : AspireAppli
             .WithTransportSqlServer(
                 builder.AddDummyConnectionString("transport-connection"),
                 queueSchema: "custom-queue-schema",
-                subscriptionsTable: "custom-subscriptions-table")
-            .AddDefaultComponents();
+                subscriptionsTable: "custom-subscriptions-table");
+        platform.AddPersistenceRavenDb("particular-persistence");
+        platform.AddDefaultComponents();
 
         builder.AddContainer("endpoint", "endpoint_image")
             .WithParticularPlatform(platform);

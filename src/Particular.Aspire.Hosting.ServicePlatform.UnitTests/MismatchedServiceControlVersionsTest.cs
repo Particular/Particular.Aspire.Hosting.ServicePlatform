@@ -61,9 +61,9 @@ public class MismatchedServiceControlVersionsTest
 
         builder.Services.AddLogging(logging => logging.AddProvider(new FakeLoggerProvider(collector)));
 
-        builder
-            .AddParticularPlatform("particular")
-            .AddDefaultComponents();
+        var platform = builder.AddParticularPlatform("particular");
+        platform.AddPersistenceRavenDb("particular-persistence");
+        platform.AddDefaultComponents();
 
         builder.AddDockerComposeEnvironment("compose");
 

@@ -7,8 +7,8 @@ public class PublishPlatformDefaultsAzureApprovalTest : AspireApplicationPublish
     protected override void BuildApplication(IDistributedApplicationBuilder builder)
     {
         builder.AddAzureContainerAppEnvironment("acr");
-        builder
-            .AddParticularPlatform("particular")
-            .AddDefaultComponents();
+        var platform = builder.AddParticularPlatform("particular");
+        platform.AddPersistenceRavenDb("particular-persistence");
+        platform.AddDefaultComponents();
     }
 }

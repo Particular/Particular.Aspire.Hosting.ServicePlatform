@@ -19,14 +19,14 @@ Add the Particular Service Platform to your AppHost with sensible defaults:
 ```csharp
 var builder = DistributedApplication.CreateBuilder(args);
 
-var platform = builder
-    .AddParticularPlatform("particular")
-    .AddDefaultComponents();
+var platform = builder.AddParticularPlatform("particular");
+platform.AddPersistenceRavenDb("particular-persistence");
+platform.AddDefaultComponents();
 
 builder.Build().Run();
 ```
 
-`AddDefaultComponents()` wires up the Learning transport, a RavenDB persistence container, ServiceControl error/audit/monitoring instances, and ServicePulse.
+`AddPersistenceRavenDb()` adds a RavenDB container for ServiceControl to store its data in. `AddDefaultComponents()` wires up the Learning transport, ServiceControl error/audit/monitoring instances, and ServicePulse, using the persistence registered on the platform. There's no default persistence, so register RavenDB, SQL Server or PostgreSQL (see below) before calling it.
 
 To attach an NServiceBus endpoint to the platform so it picks up the configured transport and license:
 
@@ -48,6 +48,56 @@ builder
     .WithLicenseFromFile("license.xml")
     .AddDefaultComponents();
 ```
+
+ServiceControl can also store its data in an existing SQL Server or PostgreSQL database. The Error and Audit instances can share the database; each uses its own schema. They keep message bodies outside the database, so registering the database also takes where to store them: `MessageBodyStorageAzureBlob` or `MessageBodyStorageS3`, or `MessageBodyStorageFileSystem` for a volume. Each schema gets its own container, key prefix or volume, and an instance can use a different location with `WithMessageBodyStorage`:
+
+```csharp
+var serviceControlDb = builder.AddConnectionString("servicecontrol-db");
+var blobServiceUri = builder.AddParameter("blob-service-uri");
+
+var platform = builder
+    .AddParticularPlatform("particular")
+    .WithTransportAzureServiceBus(asb)
+    .WithPersistenceSqlServer(serviceControlDb, MessageBodyStorageAzureBlob.FromServiceUri(blobServiceUri.Resource)); // or .WithPersistencePostgreSql(...)
+
+var error = platform.AddServiceControlErrorInstance("error", serviceControlDb);
+
+platform.AddServiceControlAuditInstance("audit", error, serviceControlDb)
+    .WithDatabaseSchema("audit");
+
+platform.AddDefaultComponents();
+```
+
+To [scale out audit ingestion](https://docs.particular.net/servicecontrol/audit-instances/scaling-out-ingestion), add several Audit instances with the same database and schema. Only the first of them is registered as a remote instance of the Error instance, so ServicePulse doesn't show each audit message more than once. The first one also runs setup; the others run without setup and start after it, unless their run mode is set with `WithRunMode`.
+
+Audit instances that share a database and schema also share their message bodies, so they need a location they can all reach. Azure Blob Storage and S3 work everywhere. A volume only works where the containers share it, such as with Docker Compose; on Azure Container Apps, each container app gets its own file share. The AppHost logs a warning when it finds a combination like that, when instances that share a schema store their bodies in different locations, or when instances in different schemas share one.
+
+SQL Server needs Full-Text Search installed, which the `mcr.microsoft.com/mssql/server` images don't include.
+
+PostgreSQL can authenticate with a token from Microsoft Entra ID (Azure Database for PostgreSQL) or AWS IAM (Amazon RDS and Aurora) instead of a password. On Azure Container Apps, give the Error and Audit instances a shared user-assigned identity, so that they connect as the same database role:
+
+```csharp
+var identity = builder.AddAzureUserAssignedIdentity("servicecontrol-identity");
+var serviceControlDb = builder.AddAzurePostgresFlexibleServer("postgres").AddDatabase("servicecontrol");
+var blobServiceUri = builder.AddParameter("blob-service-uri");
+
+var platform = builder
+    .AddParticularPlatform("particular")
+    .WithTransportAzureServiceBus(asb)
+    .WithPersistencePostgreSql(serviceControlDb, MessageBodyStorageAzureBlob.FromServiceUri(blobServiceUri.Resource), settings =>
+    {
+        settings.TokenAuthentication = PostgreSqlTokenAuthentication.AzureEntraId; // or AwsRdsIam
+        settings.Username = identity.Resource.PrincipalName; // a parameter, or ReferenceExpression.Create($"role-name")
+    });
+
+var error = platform.AddServiceControlErrorInstance("error", serviceControlDb)
+    .WithAzureUserAssignedIdentity(identity);
+
+platform.AddServiceControlAuditInstance("audit", error, serviceControlDb)
+    .WithAzureUserAssignedIdentity(identity);
+```
+
+When the database runs locally as a container with a password (for example with `RunAsContainer()`), only set token authentication in publish mode.
 
 ## How to Test Locally
 

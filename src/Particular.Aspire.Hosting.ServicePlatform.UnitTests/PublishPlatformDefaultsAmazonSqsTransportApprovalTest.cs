@@ -23,6 +23,7 @@ public class PublishPlatformDefaultsAmazonSqsTransportApprovalTest : AspireAppli
                     conf.S3BucketForLargeMessages = ReferenceExpression.Create($"stringBucket");
                 });
 
+        platform.AddPersistenceRavenDb("particular-persistence");
         platform.AddDefaultComponents();
     }
 }

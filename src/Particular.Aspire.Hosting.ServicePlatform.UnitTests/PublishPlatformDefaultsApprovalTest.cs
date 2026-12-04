@@ -7,8 +7,8 @@ public class PublishPlatformDefaultsApprovalTest : AspireApplicationPublishingTe
     protected override void BuildApplication(IDistributedApplicationBuilder builder)
     {
         builder.AddDockerComposeEnvironment("compose");
-        builder
-            .AddParticularPlatform("particular")
-            .AddDefaultComponents();
+        var platform = builder.AddParticularPlatform("particular");
+        platform.AddPersistenceRavenDb("particular-persistence");
+        platform.AddDefaultComponents();
     }
 }
