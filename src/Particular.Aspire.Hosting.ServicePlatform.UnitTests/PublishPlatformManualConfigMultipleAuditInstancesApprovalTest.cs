@@ -13,9 +13,9 @@ public class PublishPlatformManualConfigMultipleAuditInstancesApprovalTest : Asp
             .AddParticularPlatform("particular")
             .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
 
-        var errorPersistence = platform.AddPersistenceRavenDb("error-persistence");
-        var auditOnePersistence = platform.AddPersistenceRavenDb("audit-one-persistence");
-        var auditTwoPersistence = platform.AddPersistenceRavenDb("audit-two-persistence");
+        var errorPersistence = platform.AddStorageRavenDB("error-persistence");
+        var auditOnePersistence = platform.AddStorageRavenDB("audit-one-persistence");
+        var auditTwoPersistence = platform.AddStorageRavenDB("audit-two-persistence");
 
         var error = platform.AddServiceControlErrorInstance("particular-error", errorPersistence);
         platform.AddServiceControlAuditInstance("particular-audit-one", error, auditOnePersistence);

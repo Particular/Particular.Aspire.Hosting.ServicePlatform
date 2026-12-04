@@ -18,7 +18,7 @@ public class PublishPlatformDefaultsSqlServerUsageReportingApprovalTest : Aspire
                 subscriptionsTable: "custom-subscriptions-table");
 
         platform
-            .AddServiceControlErrorInstance("particular-error", platform.AddPersistenceRavenDb("particular-persistence"))
+            .AddServiceControlErrorInstance("particular-error", platform.AddStorageRavenDB("particular-persistence"))
             .WithThroughputReporting(new ThroughputReportingSqlServer(additionalCatalogs: "catalog-a,catalog-b"));
 
         platform.AddDefaultComponents();

@@ -13,7 +13,7 @@ public class PublishPlatformDefaultsWithManualPersistenceApprovalTest : AspireAp
             .AddParticularPlatform("particular")
             .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
 
-        platform.AddPersistenceRavenDb("custom-persistence");
+        platform.AddStorageRavenDB("custom-persistence");
 
         platform.AddDefaultComponents();
     }

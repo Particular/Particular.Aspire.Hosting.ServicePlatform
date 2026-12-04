@@ -5,6 +5,7 @@ using Aspire.Hosting.ApplicationModel;
 using Particular.Aspire.Hosting.ServicePlatform;
 using Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage;
 using Particular.Aspire.Hosting.ServicePlatform.Platform;
+using Particular.Obsoletes;
 using Particular.Aspire.Hosting.ServicePlatform.ThroughputReporting;
 
 /// <summary>
@@ -15,12 +16,22 @@ public static class ErrorInstanceExtensions
     extension(IResourceBuilder<ServiceControlErrorInstanceResource> errorInstance)
     {
         /// <summary>
+        /// Configures where this error instance stores its data.
+        /// </summary>
+        /// <param name="storage">The storage resource to use, previously registered on the platform with <c>AddStorageRavenDB</c>, <c>WithStorageRavenDB</c>, <c>WithStorageSqlServer</c> or <c>WithStoragePostgreSql</c>.</param>
+        /// <returns>The error instance resource builder for chaining.</returns>
+        public IResourceBuilder<ServiceControlErrorInstanceResource> WithStorage(IResourceBuilder<IResource> storage)
+            => errorInstance.WithPersistenceAnnotation(storage);
+
+        /// <summary>
         /// Configures the persistence backend for this error instance.
         /// </summary>
         /// <param name="persistence">The persistence resource to use, previously registered via a platform persistence extension.</param>
         /// <returns>The error instance resource builder for chaining.</returns>
+        [ObsoleteMetadata(Message = "Persistence is renamed to storage, the term ServiceControl uses", ReplacementTypeOrMember = "WithStorage", TreatAsErrorFromVersion = "2", RemoveInVersion = "3")]
+        [Obsolete("Persistence is renamed to storage, the term ServiceControl uses. Use 'WithStorage' instead. Will be treated as an error from version 2.0.0. Will be removed in version 3.0.0.", false)]
         public IResourceBuilder<ServiceControlErrorInstanceResource> WithPersistence(IResourceBuilder<IResource> persistence)
-            => errorInstance.WithPersistenceAnnotation(persistence);
+            => errorInstance.WithStorage(persistence);
 
         /// <summary>
         /// Sets the database schema this error instance keeps its tables in. Applies to SQL Server and PostgreSQL persistence only.

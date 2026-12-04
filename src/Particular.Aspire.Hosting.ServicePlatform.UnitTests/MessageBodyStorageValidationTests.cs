@@ -26,7 +26,7 @@ public class MessageBodyStorageValidationTests
         var warnings = await PublishAndGetWarnings(AzureContainerApps, platform =>
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
-            platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
+            platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("error", database);
             platform.AddServiceControlAuditInstance("audit-one", error, database);
@@ -42,7 +42,7 @@ public class MessageBodyStorageValidationTests
         var warnings = await PublishAndGetWarnings(DockerCompose, platform =>
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
-            platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
+            platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("error", database);
             platform.AddServiceControlAuditInstance("audit-one", error, database);
@@ -58,7 +58,7 @@ public class MessageBodyStorageValidationTests
         var warnings = await PublishAndGetWarnings(AzureContainerApps, platform =>
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
-            platform.WithPersistenceSqlServer(database,
+            platform.WithStorageSqlServer(database,
                 MessageBodyStorageAzureBlob.FromConnectionString(platform.ApplicationBuilder.AddDummyConnectionString("blobs").Resource));
 
             var error = platform.AddServiceControlErrorInstance("error", database);
@@ -76,7 +76,7 @@ public class MessageBodyStorageValidationTests
         var warnings = await PublishAndGetWarnings(AzureContainerApps, platform =>
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
-            platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
+            platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("error", database);
             platform.AddServiceControlAuditInstance("audit", error, database);
@@ -91,7 +91,7 @@ public class MessageBodyStorageValidationTests
         var warnings = await PublishAndGetWarnings(DockerCompose, platform =>
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
-            platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
+            platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("error", database);
             platform.AddServiceControlAuditInstance("audit-one", error, database);
@@ -108,7 +108,7 @@ public class MessageBodyStorageValidationTests
         var warnings = await PublishAndGetWarnings(DockerCompose, platform =>
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
-            platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
+            platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("error", database)
                 .WithMessageBodyStorage(new MessageBodyStorageFileSystem("bodies"));
@@ -126,7 +126,7 @@ public class MessageBodyStorageValidationTests
         var warnings = await PublishAndGetWarnings(DockerCompose, platform =>
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
-            platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
+            platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("error", database);
             platform.AddServiceControlAuditInstance("audit-one", error, database)
@@ -183,7 +183,7 @@ public class MessageBodyStorageValidationTests
             var builder = platform.ApplicationBuilder;
             var compose = ComputeEnvironment(builder, "compose");
             var database = builder.AddDummyConnectionString("servicecontrol-db");
-            platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
+            platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("error", database).WithComputeEnvironment(compose);
             platform.AddServiceControlAuditInstance("audit-one", error, database).WithComputeEnvironment(compose);
@@ -196,7 +196,7 @@ public class MessageBodyStorageValidationTests
     static void AuditInstancesSharingASchemaOnAVolume(IResourceBuilder<ParticularPlatformResource> platform)
     {
         var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
-        platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
+        platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem());
 
         var error = platform.AddServiceControlErrorInstance("error", database);
         platform.AddServiceControlAuditInstance("audit-one", error, database);

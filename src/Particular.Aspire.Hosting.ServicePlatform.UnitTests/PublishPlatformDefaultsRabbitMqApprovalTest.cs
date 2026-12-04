@@ -21,7 +21,7 @@ public class PublishPlatformDefaultsRabbitMqApprovalTest(RabbitMqRouting routing
             .AddParticularPlatform("particular")
             .WithTransportRabbitMQ(routing, builder.AddDummyConnectionString("transport-connection"));
 
-        platform.AddServiceControlErrorInstance("particular-error", platform.AddPersistenceRavenDb("particular-persistence"));
+        platform.AddServiceControlErrorInstance("particular-error", platform.AddStorageRavenDB("particular-persistence"));
 
         platform.AddDefaultComponents();
     }

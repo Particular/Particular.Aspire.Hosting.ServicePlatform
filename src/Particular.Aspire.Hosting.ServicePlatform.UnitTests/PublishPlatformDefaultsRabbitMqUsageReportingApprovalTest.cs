@@ -17,7 +17,7 @@ public class PublishPlatformDefaultsRabbitMqUsageReportingApprovalTest : AspireA
             .WithTransportRabbitMQ(RabbitMqRouting.ClassicDirectRouting, builder.AddDummyConnectionString("transport-connection"));
 
         platform
-            .AddServiceControlErrorInstance("particular-error", platform.AddPersistenceRavenDb("particular-persistence"))
+            .AddServiceControlErrorInstance("particular-error", platform.AddStorageRavenDB("particular-persistence"))
             .WithThroughputReporting(new ThroughputReportingRabbitMq(
                 builder.AddDummyConnectionString("throughput-connection", "connection-string-resource").Resource,
                 ReferenceExpression.Create($"ref-expression"),

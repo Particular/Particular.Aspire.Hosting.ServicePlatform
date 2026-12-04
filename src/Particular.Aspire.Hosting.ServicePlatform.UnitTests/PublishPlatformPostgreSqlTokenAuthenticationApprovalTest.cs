@@ -5,6 +5,7 @@ using global::Aspire.Hosting.ApplicationModel;
 using MessageBodyStorage;
 using NUnit.Framework;
 using Persistence;
+using Storage;
 using TestResources;
 
 [TestFixture(PostgreSqlTokenAuthentication.AzureEntraId)]
@@ -22,7 +23,7 @@ public class PublishPlatformPostgreSqlTokenAuthenticationApprovalTest(PostgreSql
         builder
             .AddParticularPlatform("particular")
             .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"))
-            .WithPersistencePostgreSql(
+            .WithStoragePostgreSql(
                 builder.AddDummyConnectionString("servicecontrol-db", "Host=db.example.com;Database=servicecontrol;SSL Mode=Require"),
                 new MessageBodyStorageFileSystem(),
                 settings =>

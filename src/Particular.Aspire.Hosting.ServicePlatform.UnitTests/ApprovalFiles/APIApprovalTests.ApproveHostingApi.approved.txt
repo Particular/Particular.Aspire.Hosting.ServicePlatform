@@ -5,6 +5,10 @@ namespace Aspire.Hosting
     {
         extension(Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ServiceControlAuditInstanceResource> auditInstance)
         {
+            public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ServiceControlAuditInstanceResource> WithStorage(Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.ApplicationModel.IResource> storage) { }
+            [System.Obsolete("Persistence is renamed to storage, the term ServiceControl uses. Use \'WithStorage" +
+                "\' instead. Will be treated as an error from version 2.0.0. Will be removed in ve" +
+                "rsion 3.0.0.", false)]
             public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ServiceControlAuditInstanceResource> WithPersistence(Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.ApplicationModel.IResource> persistence) { }
             public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ServiceControlAuditInstanceResource> WithDatabaseSchema(string schema) { }
             public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ServiceControlAuditInstanceResource> WithMessageBodyStorage(Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.MessageBodyStorageProvider provider) { }
@@ -25,6 +29,10 @@ namespace Aspire.Hosting
     {
         extension(Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ServiceControlErrorInstanceResource> errorInstance)
         {
+            public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ServiceControlErrorInstanceResource> WithStorage(Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.ApplicationModel.IResource> storage) { }
+            [System.Obsolete("Persistence is renamed to storage, the term ServiceControl uses. Use \'WithStorage" +
+                "\' instead. Will be treated as an error from version 2.0.0. Will be removed in ve" +
+                "rsion 3.0.0.", false)]
             public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ServiceControlErrorInstanceResource> WithPersistence(Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.ApplicationModel.IResource> persistence) { }
             public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ServiceControlErrorInstanceResource> WithDatabaseSchema(string schema) { }
             public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ServiceControlErrorInstanceResource> WithMessageBodyStorage(Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.MessageBodyStorageProvider provider) { }
@@ -83,12 +91,27 @@ namespace Aspire.Hosting
     {
         extension(Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> platform)
         {
+            [System.Obsolete("Persistence is renamed to storage, the term ServiceControl uses. Use \'AddStorageR" +
+                "avenDB\' instead. Will be treated as an error from version 2.0.0. Will be removed" +
+                " in version 3.0.0.", false)]
             public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Persistence.RavenDbPlatformPersistenceResource> AddPersistenceRavenDb(string name) { }
+            [System.Obsolete("Persistence is renamed to storage, the term ServiceControl uses. Use \'WithStorage" +
+                "RavenDB\' instead. Will be treated as an error from version 2.0.0. Will be remove" +
+                "d in version 3.0.0.", false)]
             public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> WithPersistenceRavenDb<TConnection>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TConnection> persistence)
                 where TConnection : Aspire.Hosting.ApplicationModel.IResourceWithConnectionString { }
-            public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> WithPersistenceSqlServer<TConnection>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TConnection> persistence, Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.MessageBodyStorageProvider messageBodyStorage)
+        }
+    }
+    public static class ParticularServicePlatformStorageExtensions
+    {
+        extension(Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> platform)
+        {
+            public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Persistence.RavenDbPlatformPersistenceResource> AddStorageRavenDB(string name) { }
+            public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> WithStorageRavenDB<TConnection>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TConnection> storage)
                 where TConnection : Aspire.Hosting.ApplicationModel.IResourceWithConnectionString { }
-            public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> WithPersistencePostgreSql<TConnection>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TConnection> persistence, Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.MessageBodyStorageProvider messageBodyStorage, System.Action<Particular.Aspire.Hosting.ServicePlatform.Persistence.PostgreSqlPersistenceSettings>? configure = null)
+            public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> WithStorageSqlServer<TConnection>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TConnection> storage, Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.MessageBodyStorageProvider messageBodyStorage)
+                where TConnection : Aspire.Hosting.ApplicationModel.IResourceWithConnectionString { }
+            public Aspire.Hosting.ApplicationModel.IResourceBuilder<Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource> WithStoragePostgreSql<TConnection>(Aspire.Hosting.ApplicationModel.IResourceBuilder<TConnection> storage, Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage.MessageBodyStorageProvider messageBodyStorage, System.Action<Particular.Aspire.Hosting.ServicePlatform.Storage.PostgreSqlStorageSettings>? configure = null)
                 where TConnection : Aspire.Hosting.ApplicationModel.IResourceWithConnectionString { }
         }
     }
@@ -134,18 +157,6 @@ namespace Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage
 }
 namespace Particular.Aspire.Hosting.ServicePlatform.Persistence
 {
-    public sealed class PostgreSqlPersistenceSettings
-    {
-        public PostgreSqlPersistenceSettings() { }
-        public Particular.Aspire.Hosting.ServicePlatform.Persistence.PostgreSqlTokenAuthentication? TokenAuthentication { get; set; }
-        public string? TokenScope { get; set; }
-        public Aspire.Hosting.ApplicationModel.IExpressionValue? Username { get; set; }
-    }
-    public enum PostgreSqlTokenAuthentication
-    {
-        AzureEntraId = 0,
-        AwsRdsIam = 1,
-    }
     public sealed class RavenDbPlatformPersistenceResource : Aspire.Hosting.ApplicationModel.ContainerResource, Aspire.Hosting.ApplicationModel.IExpressionValue, Aspire.Hosting.ApplicationModel.IManifestExpressionProvider, Aspire.Hosting.ApplicationModel.IResource, Aspire.Hosting.ApplicationModel.IResourceWithConnectionString, Aspire.Hosting.ApplicationModel.IValueProvider, Aspire.Hosting.ApplicationModel.IValueWithReferences
     {
         public Aspire.Hosting.ApplicationModel.ReferenceExpression ConnectionStringExpression { get; }
@@ -182,6 +193,21 @@ namespace Particular.Aspire.Hosting.ServicePlatform.Platform
         public Aspire.Hosting.ApplicationModel.EndpointReference? MonitoringEndpoint { get; }
         public Particular.Aspire.Hosting.ServicePlatform.Platform.ParticularPlatformResource Parent { get; }
         public Aspire.Hosting.ApplicationModel.EndpointReference ServiceControlEndpoint { get; }
+    }
+}
+namespace Particular.Aspire.Hosting.ServicePlatform.Storage
+{
+    public sealed class PostgreSqlStorageSettings
+    {
+        public PostgreSqlStorageSettings() { }
+        public Particular.Aspire.Hosting.ServicePlatform.Storage.PostgreSqlTokenAuthentication? TokenAuthentication { get; set; }
+        public string? TokenScope { get; set; }
+        public Aspire.Hosting.ApplicationModel.IExpressionValue? Username { get; set; }
+    }
+    public enum PostgreSqlTokenAuthentication
+    {
+        AzureEntraId = 0,
+        AwsRdsIam = 1,
     }
 }
 namespace Particular.Aspire.Hosting.ServicePlatform.ThroughputReporting

@@ -16,7 +16,7 @@ public class PublishPlatformRunModesApprovalTest : AspireApplicationPublishingTe
             .AddParticularPlatform("particular")
             .WithTransportLearning();
 
-        var persistence = platform.AddPersistenceRavenDb("particular-persistence");
+        var persistence = platform.AddStorageRavenDB("particular-persistence");
 
         var error = platform
             .AddServiceControlErrorInstance("particular-error", persistence)

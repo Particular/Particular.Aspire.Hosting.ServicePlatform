@@ -13,7 +13,7 @@ public class PublishPlatformDefaultsWithManualErrorApprovalTest : AspireApplicat
             .AddParticularPlatform("particular")
             .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
 
-        var persistence = platform.AddPersistenceRavenDb("custom-persistence");
+        var persistence = platform.AddStorageRavenDB("custom-persistence");
         platform.AddServiceControlErrorInstance("custom-error", persistence);
 
         platform.AddDefaultComponents();

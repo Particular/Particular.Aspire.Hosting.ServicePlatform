@@ -20,14 +20,14 @@ public static class ParticularPlatformExtensions
     {
         /// <summary>
         /// Adds all default platform components (error, audit, monitoring instances and ServicePulse) with
-        /// sensible defaults. If transport or persistence have not been configured, Learning transport and
-        /// RavenDB persistence are used. Components that have already been added individually are reused
+        /// sensible defaults. If transport or storage have not been configured, Learning transport and
+        /// RavenDB storage are used. Components that have already been added individually are reused
         /// rather than duplicated.
         /// </summary>
         /// <remarks>
-        /// Using the default RavenDB persistence logs a warning at startup. From the next major version, the persistence
-        /// must be registered before calling this method, with <c>AddPersistenceRavenDb</c>, <c>WithPersistenceRavenDb</c>,
-        /// <c>WithPersistenceSqlServer</c> or <c>WithPersistencePostgreSql</c>.
+        /// Using the default RavenDB storage logs a warning at startup. From the next major version, the storage
+        /// must be registered before calling this method, with <c>AddStorageRavenDB</c>, <c>WithStorageRavenDB</c>,
+        /// <c>WithStorageSqlServer</c> or <c>WithStoragePostgreSql</c>.
         /// </remarks>
         /// <returns>The platform resource builder for chaining.</returns>
         public IResourceBuilder<ParticularPlatformResource> AddDefaultComponents()
@@ -87,7 +87,7 @@ public static class ParticularPlatformExtensions
             // the platform is marked, so that it warns at startup.
             IResourceBuilder<RavenDbPlatformPersistenceResource> AddDefaultPersistence()
             {
-                var ravenDb = platform.AddPersistenceRavenDb(platform.Resource.Name + "-persistence");
+                var ravenDb = platform.AddStorageRavenDB(platform.Resource.Name + "-persistence");
                 platform.WithAnnotation(new DefaultPersistenceAnnotation(ravenDb.Resource));
                 return ravenDb;
             }
@@ -137,7 +137,7 @@ public static class ParticularPlatformExtensions
             ArgumentNullException.ThrowIfNull(persistence);
             if (!platform.Resource.TryGetPersistenceConfig(persistence.Resource, out _))
             {
-                throw new ArgumentException($"Persistence resource must be a persistence (e.g platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceRavenDb)}, platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceSqlServer)} or platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistencePostgreSql)})", nameof(persistence));
+                throw new ArgumentException($"Storage resource must be registered on the platform (e.g platform.{nameof(ParticularServicePlatformStorageExtensions.WithStorageRavenDB)}, platform.{nameof(ParticularServicePlatformStorageExtensions.WithStorageSqlServer)} or platform.{nameof(ParticularServicePlatformStorageExtensions.WithStoragePostgreSql)})", nameof(persistence));
             }
 
             var audit = platform.ApplicationBuilder
@@ -157,7 +157,7 @@ public static class ParticularPlatformExtensions
 
             return audit.WithLicense(platform)
                 .WithTransportFrom(platform)
-                .WithPersistence(persistence)
+                .WithStorage(persistence)
                 .WithAuditQueueName(ServiceControlAuditInstanceResource.DefaultAuditQueueName);
         }
 
@@ -173,7 +173,7 @@ public static class ParticularPlatformExtensions
             ArgumentNullException.ThrowIfNull(persistence);
             if (!platform.Resource.TryGetPersistenceConfig(persistence.Resource, out _))
             {
-                throw new ArgumentException($"Persistence resource must be a persistence (e.g platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceRavenDb)}, platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceSqlServer)} or platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistencePostgreSql)})", nameof(persistence));
+                throw new ArgumentException($"Storage resource must be registered on the platform (e.g platform.{nameof(ParticularServicePlatformStorageExtensions.WithStorageRavenDB)}, platform.{nameof(ParticularServicePlatformStorageExtensions.WithStorageSqlServer)} or platform.{nameof(ParticularServicePlatformStorageExtensions.WithStoragePostgreSql)})", nameof(persistence));
             }
 
             var errorInstance = platform.ApplicationBuilder
@@ -191,7 +191,7 @@ public static class ParticularPlatformExtensions
             return errorInstance
                 .WithLicense(platform)
                 .WithTransportFrom(platform)
-                .WithPersistence(persistence)
+                .WithStorage(persistence)
                 .WithErrorQueueName(ServiceControlErrorInstanceResource.DefaultErrorQueueName);
         }
 

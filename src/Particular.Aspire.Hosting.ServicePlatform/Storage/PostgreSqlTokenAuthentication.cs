@@ -1,4 +1,4 @@
-namespace Particular.Aspire.Hosting.ServicePlatform.Persistence;
+namespace Particular.Aspire.Hosting.ServicePlatform.Storage;
 
 /// <summary>
 /// How ServiceControl obtains a token to connect to PostgreSQL instead of using a password.

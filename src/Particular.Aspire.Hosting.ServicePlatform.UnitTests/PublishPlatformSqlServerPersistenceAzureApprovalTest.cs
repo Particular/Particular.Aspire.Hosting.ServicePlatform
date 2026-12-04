@@ -14,7 +14,7 @@ public class PublishPlatformSqlServerPersistenceAzureApprovalTest : AspireApplic
         builder
             .AddParticularPlatform("particular")
             .WithTransportSqlServer(builder.AddDummyConnectionString("transport-connection"))
-            .WithPersistenceSqlServer(builder.AddDummyConnectionString("servicecontrol-db"), new MessageBodyStorageFileSystem())
+            .WithStorageSqlServer(builder.AddDummyConnectionString("servicecontrol-db"), new MessageBodyStorageFileSystem())
             .AddDefaultComponents();
     }
 }

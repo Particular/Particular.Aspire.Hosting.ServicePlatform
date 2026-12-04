@@ -27,8 +27,8 @@ public class SharedAuditSchemaSetupTests
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
             _ = engine == "SqlServer"
-                ? platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem())
-                : platform.WithPersistencePostgreSql(database, new MessageBodyStorageFileSystem());
+                ? platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem())
+                : platform.WithStoragePostgreSql(database, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("particular-error", database);
 
@@ -65,7 +65,7 @@ public class SharedAuditSchemaSetupTests
         var services = await PublishAndGetComposeServices(platform =>
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
-            platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
+            platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("particular-error", database);
             platform.AddServiceControlAuditInstance("particular-audit-one", error, database);
@@ -86,7 +86,7 @@ public class SharedAuditSchemaSetupTests
         var services = await PublishAndGetComposeServices(platform =>
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
-            platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
+            platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("particular-error", database);
             platform.AddServiceControlAuditInstance("particular-audit-one", error, database)
