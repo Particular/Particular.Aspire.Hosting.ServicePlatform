@@ -3,6 +3,7 @@ namespace Aspire.Hosting;
 using System;
 using Aspire.Hosting.ApplicationModel;
 using Particular.Aspire.Hosting.ServicePlatform;
+using Particular.Aspire.Hosting.ServicePlatform.MessageBodyStorage;
 using Particular.Aspire.Hosting.ServicePlatform.Platform;
 using Particular.Aspire.Hosting.ServicePlatform.ThroughputReporting;
 
@@ -22,6 +23,35 @@ public static class ErrorInstanceExtensions
             => errorInstance.WithPersistenceAnnotation(persistence);
 
         /// <summary>
+        /// Sets the database schema this error instance keeps its tables in. Applies to SQL Server and PostgreSQL persistence only.
+        /// When not set, the instance uses the default schema of its connection.
+        /// </summary>
+        /// <remarks>
+        /// An Error and an Audit instance can share a database, but not a schema. The schema is created during setup if it doesn't exist.
+        /// </remarks>
+        /// <param name="schema">The schema name.</param>
+        /// <returns>The error instance resource builder for chaining.</returns>
+        /// <exception cref="ArgumentException">Thrown if <paramref name="schema"/> is null, empty or white space.</exception>
+        public IResourceBuilder<ServiceControlErrorInstanceResource> WithDatabaseSchema(string schema)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(schema);
+            return errorInstance.WithAnnotation(new DatabaseSchemaAnnotation(schema), ResourceAnnotationMutationBehavior.Replace);
+        }
+
+        /// <summary>
+        /// Sets where this error instance stores message bodies. Applies to SQL Server and PostgreSQL persistence only.
+        /// When not set, the instance uses the message body storage set when its SQL Server or PostgreSQL persistence was registered.
+        /// </summary>
+        /// <param name="provider">The message body storage to use (e.g., <see cref="MessageBodyStorageAzureBlob"/>).</param>
+        /// <returns>The error instance resource builder for chaining.</returns>
+        /// <exception cref="ArgumentNullException">Thrown if <paramref name="provider"/> is null.</exception>
+        public IResourceBuilder<ServiceControlErrorInstanceResource> WithMessageBodyStorage(MessageBodyStorageProvider provider)
+        {
+            ArgumentNullException.ThrowIfNull(provider);
+            return errorInstance.WithAnnotation(new MessageBodyStorageAnnotation(provider), ResourceAnnotationMutationBehavior.Replace);
+        }
+
+        /// <summary>
         /// Registers a ServiceControl Audit instance as a remote instance of this error instance,
         /// allowing ServiceControl to aggregate data from the audit instance.
         /// </summary>
@@ -30,6 +60,7 @@ public static class ErrorInstanceExtensions
         public IResourceBuilder<ServiceControlErrorInstanceResource> WithRemoteInstance(IResourceBuilder<ServiceControlAuditInstanceResource> instance) =>
             errorInstance
                 .WithAnnotation(new RemoteInstanceAnnotation(
+                    instance.Resource,
                     ReferenceExpression.Create($"{instance.Resource.GetEndpoint(ServiceControlAuditInstanceResource.HttpEndpointName)}")))
                 .WithRelationship(instance.Resource, "Remote instance");
 

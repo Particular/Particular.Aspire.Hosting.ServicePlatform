@@ -4,7 +4,7 @@ How `AddParticularPlatform(...)` works end-to-end, from the fluent API call in `
 
 ## Resource topology
 
-The synthetic parent [`ParticularPlatformResource`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/ParticularPlatformResource.cs) holds no child references — the subscriber discovers children at runtime via `IResourceWithParent<ParticularPlatformResource>`. Transport is an external (consumer-supplied or platform-created) resource attached by annotation. Persistence (RavenDB, in the current implementation) is a connection-string resource attached to the platform by a `IPlatformPersistenceAnnotation`. ServiceControl and ServicePulse resources are attached as children and discovered by their concrete resource type.
+The synthetic parent [`ParticularPlatformResource`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/ParticularPlatformResource.cs) holds no child references — the subscriber discovers children at runtime via `IResourceWithParent<ParticularPlatformResource>`. Transport is an external (consumer-supplied or platform-created) resource attached by annotation. Persistence (RavenDB, SQL Server or PostgreSQL) is a connection-string resource attached to the platform by a `IPlatformPersistenceAnnotation`. ServiceControl and ServicePulse resources are attached as children and discovered by their concrete resource type.
 
 ```mermaid
 graph TB
@@ -62,7 +62,7 @@ Annotations attached to the platform resource hold references to configuration o
 
 - **Transport** — consumer-supplied (such as `builder.AddAzureServiceBus(...)`) or platform-created (Learning transport creates its own connection-string resource). The integration doesn't own or extend those resource types; instead, a new annotation type is authored per transport. All transport annotations implement `IPlatformTransportAnnotation`; `WithTransportFrom(platform)` invokes `ApplyTo(...)` to project `TRANSPORTTYPE` + `CONNECTIONSTRING` onto platform components (Azure Service Bus and RabbitMQ share the `PlatformTransportAnnotation` base). Each annotation should stay minimal — only fields intrinsic to the transport itself. Configuration that describes how a *specific component* uses the transport (e.g., the SC error instance's throughput-reporting credentials for ASB) belongs on the component as an opt-in extension, not on the transport annotation. See [Opt-in extensions on child resources](#opt-in-extensions-on-child-resources) below.
 - **License parameter** — a plain `ParameterResource` named `{platform-name}-license` (secret), created in `AddParticularPlatform` and held in `PlatformLicenseAnnotation`. Its `Default` value has an auto-discovery search path (see [License configuration](#license-configuration)).
-- **Persistence reference** — `IPlatformPersistenceAnnotation` is attached by `WithPersistenceRavenDb(...)` (and, transitively, `AddPersistenceRavenDb(...)`) to record which persistence resource the platform uses. The annotation holds a reference to the persistence `IResource` and an `ApplyConfig(EnvironmentCallbackContext)` method that projects the persistence env vars onto a consuming component.
+- **Persistence reference** — `IPlatformPersistenceAnnotation` is attached by `WithPersistenceRavenDb(...)` (and, transitively, `AddPersistenceRavenDb(...)`), `WithPersistenceSqlServer(...)` or `WithPersistencePostgreSql(...)` to record which persistence resource the platform uses. The annotation holds a reference to the persistence `IResource` and an `ApplyConfig(EnvironmentCallbackContext)` method that projects the persistence env vars onto a consuming component.
 
 > **Key Design:** When supporting a new transport (or persistence) integration, **do not subclass or extend existing annotation/resource types**. Instead, create a new annotation class for the integration, with any additional fields needed. This ensures configuration boundaries and extensibility, without growing or tightly coupling the platform's core annotations.
 
@@ -82,9 +82,9 @@ No annotation is needed — the concrete type *is* the identity. `IResourceWithP
 
 ### Marker annotation — for platform-owned persistence with multiple implementations
 
-Used for: [`IPlatformPersistenceAnnotation`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Persistence/IPlatformPersistenceAnnotation.cs) (currently implemented by `RavenDbPlatformPersistenceAnnotation`; e.g., future SQL Server).
+Used for: [`IPlatformPersistenceAnnotation`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Persistence/IPlatformPersistenceAnnotation.cs) (implemented by `RavenDbPlatformPersistenceAnnotation`, `SqlServerPlatformPersistenceAnnotation` and `PostgreSqlPlatformPersistenceAnnotation`).
 
-Persistence is **not** modelled as a typed readiness child. The persistence resource itself (`RavenDbPlatformPersistenceResource`) is an ordinary `ContainerResource, IResourceWithConnectionString`. The link to the platform is carried by an annotation attached to the platform, which also knows how to project its env vars onto a consuming component:
+Persistence is **not** modelled as a typed readiness child. The persistence resource itself is an ordinary connection-string resource: the platform-owned `RavenDbPlatformPersistenceResource` (a `ContainerResource, IResourceWithConnectionString`), or a consumer-supplied resource for SQL Server and PostgreSQL. The link to the platform is carried by an annotation attached to the platform, which also knows how to project its env vars onto a consuming component:
 
 ```csharp
 interface IPlatformPersistenceAnnotation : IResourceAnnotation {
@@ -93,23 +93,32 @@ interface IPlatformPersistenceAnnotation : IResourceAnnotation {
 }
 ```
 
+The SQL Server and PostgreSQL annotations also implement the internal `IRelationalPlatformPersistenceAnnotation`, which adds the connection's default schema (`dbo` / `public`) and the message body storage passed to `WithPersistenceSqlServer` / `WithPersistencePostgreSql`. Instances that use one of them accept the per-instance database settings described in [Database schema and message body storage](#database-schema-and-message-body-storage); RavenDB-backed instances reject them. The marker keeps that distinction out of the RavenDB types.
+
+`WithPersistencePostgreSql(database, messageBodyStorage, settings => ...)` can also configure token authentication through `PostgreSqlPersistenceSettings` (`TokenAuthentication` = `AzureEntraId` or `AwsRdsIam`, `Username`, `TokenScope`). The annotation then projects `DATABASE_CONNECTIONSTRING` as the database resource followed by `;Username=...;Token Authentication=...` (and `;Token Scope=...`), which ServiceControl reads and removes before connecting. It's a persistence setting rather than an instance setting because every instance that shares the database connects as the same role:
+
+- `Username` is an `IExpressionValue`, so it can be a parameter or a deployment output such as `AzureUserAssignedIdentityResource.PrincipalName`. It is inserted unquoted, because quoting only works on a resolved value.
+- On Azure Container Apps, Aspire gives each container app its own managed identity and registers it as a PostgreSQL Entra administrator under the identity's name, which would give the error and audit instances different roles. Giving them a shared user-assigned identity (`AddAzureUserAssignedIdentity` / `WithAzureUserAssignedIdentity`) and using its principal name as `Username` avoids that without this package depending on `Aspire.Hosting.Azure`. Aspire also sets `AZURE_CLIENT_ID` and `AZURE_TOKEN_CREDENTIALS` on the container apps, which the default Azure credential chain uses.
+- The database resource itself, not its connection string expression, is the first value of the expression, so publishing environments still see the instances referencing the database.
+
 A ServiceControl instance receives persistence in two steps:
 
 1. The component's `WithPersistence(persistence)` extension validates that `persistence` is a registered platform persistence (via `ParticularPlatformResource.TryGetPersistenceConfig`), then attaches a `WaitAnnotation` (`WaitUntilHealthy`), a dashboard relationship, and a copy of the matching `IPlatformPersistenceAnnotation`.
 2. At env-var projection time the error/audit instance reads its `IPlatformPersistenceAnnotation` and calls `ApplyConfig(context)`. If no persistence annotation is present, it throws.
 
-When adding a new persistence implementation (e.g., SQL Server):
+When adding a new persistence implementation:
 
-- Create a new resource type (e.g., `SqlPlatformPersistenceResource`) — an ordinary connection-string resource.
+- If the platform runs the database itself, create a new resource type (e.g., `RavenDbPlatformPersistenceResource`) — an ordinary connection-string resource. SQL Server and PostgreSQL don't have one: the consumer supplies the database.
 - Create a new annotation type (e.g., `SqlServerPlatformPersistenceAnnotation`) implementing `IPlatformPersistenceAnnotation`, projecting that backend's env vars from `ApplyConfig`; **do not extend existing annotations**.
-- Expose `AddPersistenceSqlServer(...)` / `WithPersistenceSqlServer(...)` extensions that attach the annotation.
+- Expose `With...` (and, when the platform runs the database, `Add...`) extensions that attach the annotation.
 
 ### Additional annotations on child resources
 
-- [`RemoteInstanceAnnotation`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/RemoteInstanceAnnotation.cs) — lets error instances point to remote audit. Holds a `ReferenceExpression` (`Endpoint`); the error instance projects all of them into `REMOTEINSTANCES` as a JSON array of `{"api_uri": "..."}` entries.
+- [`RemoteInstanceAnnotation`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/RemoteInstanceAnnotation.cs) — lets error instances point to remote audit. Holds the audit resource (`Instance`) and a `ReferenceExpression` (`Endpoint`); the error instance projects them into `REMOTEINSTANCES` as a JSON array of `{"api_uri": "..."}` entries, keeping only the first of the audit instances that share a store (see [Database schema and message body storage](#database-schema-and-message-body-storage)).
 - [`ThroughputQueueAnnotation`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/ThroughputQueueAnnotation.cs) — carries the usage queue name between error/monitoring.
 - [`ThroughputReportingAnnotation`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/ThroughputReporting/ThroughputReportingAnnotation.cs) — marker annotation attached to an error instance if throughput reporting requires extra configuration. Records the `IThroughputReportingProvider` that supplied the configuration so validators/publish hooks/tests can introspect the wire-up. The provider itself projects the env vars (see [Opt-in extensions](#opt-in-extensions-on-child-resources)).
 - [`RunModeAnnotation`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/RunModeAnnotation.cs) — carries the `PlatformRunMode` for a ServiceControl instance (see [Run modes](#run-modes)).
+- [`DatabaseSchemaAnnotation`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/DatabaseSchemaAnnotation.cs) and [`MessageBodyStorageAnnotation`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/MessageBodyStorage/MessageBodyStorageAnnotation.cs) — the schema and the `MessageBodyStorageProvider` of an error or audit instance backed by SQL Server or PostgreSQL, when the instance sets its own (see [Database schema and message body storage](#database-schema-and-message-body-storage)).
 
 ### Opt-in extensions on child resources
 
@@ -123,7 +132,33 @@ This shape lets cross-resource consumers read the values back via `TryGetLastAnn
 
 ### Run modes
 
-Each ServiceControl instance (error, audit, monitoring) supports a [`PlatformRunMode`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/PlatformRunMode.cs) set via `WithRunMode(...)`, stored in a `RunModeAnnotation` and projected to a container argument by `WithRunModeArgs()`: `SetupAndRun` (default) → `--setup-and-run`, `Setup` → `--setup`, `Run` → no argument.
+Each ServiceControl instance (error, audit, monitoring) supports a [`PlatformRunMode`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/PlatformRunMode.cs) set via `WithRunMode(...)`, stored in a `RunModeAnnotation` and projected to a container argument by `WithRunModeArgs()`: `SetupAndRun` (default) → `--setup-and-run`, `Setup` → `--setup`, `Run` → no argument. Audit instances that share a store are the exception; see [Database schema and message body storage](#database-schema-and-message-body-storage).
+
+### Database schema and message body storage
+
+Error and audit instances backed by SQL Server or PostgreSQL have two settings that belong to the instance rather than the persistence, because several instances can share one database:
+
+- `WithDatabaseSchema(schema)` → `DATABASE_SCHEMA`. When unset, ServiceControl uses the connection's default schema for error instances and `sc_audit` for audit instances.
+- `WithMessageBodyStorage(provider)` → `MESSAGEBODY_*`. The providers are `MessageBodyStorageFileSystem` (a named volume), `MessageBodyStorageAzureBlob` (`FromConnectionString` / `FromServiceUri`) and `MessageBodyStorageS3`. Instances that don't set their own use the provider passed to `WithPersistenceSqlServer(database, messageBodyStorage)` / `WithPersistencePostgreSql(database, messageBodyStorage, ...)`, which `IRelationalPlatformPersistenceAnnotation.MessageBodyStorage` holds. It's a required argument rather than a default, because no location works on every host (see below), so leaving it out is a compile-time error. That provider can't name its volume, container or key prefix, because the instances that use the database are in different stores; registering the persistence throws an `ArgumentException` if it does.
+
+They follow the opt-in pattern (annotation + provider + `PlatformEnvironment` constants) with one difference: the extension methods only record an annotation, and `InstanceStorageSettings.Apply` projects the settings at `BeforeStartEvent`, in both run and publish mode. Each instance subscribes to the event in `Add*Instance`, while the application is built, so the handler runs before the eventing subscribers of publishing environments (such as Azure Container Apps) read the instance's volumes and env vars. Resolving late is needed because:
+
+- The outcome depends on the persistence, the schema and the other instances, which can be configured in any order. For example, the body location is derived from the schema unless it's named explicitly.
+- A `FileSystem` volume has to exist as a `ContainerMountAnnotation`, which can't be added from an environment callback.
+
+The *store* of an instance is its persistence resource plus its effective schema (`InstanceStore`). Instances in the same store share a body location, because ServiceControl's retention deletes bodies by time period for the whole store; instances in different stores must not share one. Unless named explicitly, locations are derived from the store: the volume name (via `VolumeNameGenerator`, mounted over `/home/app`, the only directory the images' non-root user owns), the Azure Blob container name and the S3 key prefix. On Azure Container Apps, Aspire creates an Azure Files share per container app rather than per volume name, so instances sharing a store need a shared Azure Blob or S3 location there. That's why the persistence takes the storage as a required argument rather than defaulting to a volume: a volume works for Docker Compose, where the containers share it, but on Container Apps, audit instances that share a store would each keep their bodies on their own share, and the one the error instance queries couldn't read the bodies of messages the others ingested.
+
+Audit instances that share a store ingest into the same tables, so the error instance registers only the first of them as a remote instance; [querying more than one would show each audit message more than once](https://docs.particular.net/servicecontrol/audit-instances/scaling-out-ingestion). The others keep ingesting. This is decided when `REMOTEINSTANCES` is evaluated, so it doesn't depend on the order in which schemas are set.
+
+For the same reason, setup runs once per store, from the first audit instance. At `BeforeStartEvent`, each of the others without a `RunModeAnnotation` gets `Run` and a `WaitAnnotation` on the first instance: `WaitForCompletion` when the first instance runs `Setup` only, `WaitUntilHealthy` otherwise. The annotation is added directly because `WaitFor` also waits for the parent of the dependency, which is the platform, and a resource can't wait for its own parent. In Docker Compose, the wait becomes `depends_on` with `service_started` or `service_completed_successfully`. Compose has no health check for the instance, so `service_started` doesn't guarantee that setup has finished.
+
+Validation at the same point throws when a schema or message body storage is set on an instance that doesn't use SQL Server or PostgreSQL, and when an error and an audit instance resolve to the same store (ServiceControl doesn't support that; audit instances can share a store).
+
+`PlatformTopologyEventingSubscriber` also logs warnings at `BeforeStartEvent` (`MessageBodyStorageValidation`) for combinations that start but lose message bodies. They're warnings rather than errors because whether a volume is shared depends on where the platform is deployed:
+
+- Audit instances that share a store but have different body locations: the error instance only queries one of them, so it can't read the bodies the others ingest.
+- Audit instances that share a store and use `MessageBodyStorageFileSystem`, when publishing to anything other than Docker Compose. Containers only share a named volume on one Docker host, which covers running locally and Docker Compose; on Azure Container Apps each container app gets its own share. `Aspire.Hosting.Docker` isn't referenced, so its compute environment is recognized by type name; if that ever changes, the warning appears more often, not less.
+- Instances in different stores with the same body location, given explicitly or derived from schema names that only differ in case and punctuation (`audit_one` / `audit-one`). Locations are compared through each provider's internal `Location(store)`, built from the names and manifest expressions without resolving any values. The same location given in two forms, such as a storage account passed once as a parameter and once as a resource, compares as different, so that case can go unwarned, but a warning is never wrong. `MessageBodyStorageProvider` has an internal constructor, so the three providers in this assembly are the only ones and all of them are compared.
 
 ### Adding new transports or persistence types
 
@@ -201,7 +236,7 @@ sequenceDiagram
 
 - **Platform resource has no mutable state.** Config lives on annotations (`IPlatformTransportAnnotation`, `PlatformLicenseAnnotation`, `IPlatformPersistenceAnnotation`) attached at configuration time.
 - **No subclassing of base platform annotation/resource types for extensions.** New transport/persistence integrations are added with new annotation types containing only the relevant fields.
-- **Cross-wiring happens at configuration time, order-independently.** `With*` fluent methods attach annotations and register callbacks carrying `ReferenceExpression`s rather than resolved values, so the declaration order of resources doesn't matter — endpoints, connection strings, persistence config, and run-mode args are resolved when env vars/args are projected at manifest/runtime time. See [Late-bound cross-wiring](#late-bound-cross-wiring).
+- **Cross-wiring happens at configuration time, order-independently.** `With*` fluent methods attach annotations and register callbacks carrying `ReferenceExpression`s rather than resolved values, so the declaration order of resources doesn't matter — endpoints, connection strings, persistence config, and run-mode args are resolved when env vars/args are projected at manifest/runtime time. See [Late-bound cross-wiring](#late-bound-cross-wiring). The database schema and message body storage of SQL Server and PostgreSQL instances are resolved at `BeforeStartEvent` instead; see [Database schema and message body storage](#database-schema-and-message-body-storage).
 - **Platform readiness ↔ all `IPlatformComponent` children ready.** Readiness tracked by [`PlatformReadinessState`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/Platform/PlatformReadinessState.cs). Transport and persistence are wait dependencies, not readiness children.
 - **Missing transport is detected when first consumed.** `ParticularPlatformResource.GetTransport()` throws if no transport annotation is present.
 - **Missing persistence is detected when first consumed.** A ServiceControl instance throws at env-var projection time if it has no `IPlatformPersistenceAnnotation`.
@@ -280,7 +315,7 @@ Env-var callbacks are registered at configuration time but evaluated when the ma
 
 | Target       | License                        | Transport                              | Persistence                  | Remote instances              | ServicePulse URLs                                             |
 | ------------ | ------------------------------ | -------------------------------------- | ---------------------------- | ----------------------------- | ------------------------------------------------------------- |
-| Error        | ✅ `PARTICULARSOFTWARE_LICENSE` | ✅ `TRANSPORTTYPE` + `CONNECTIONSTRING` | ✅ `RAVENDB_CONNECTIONSTRING` | ✅ `REMOTEINSTANCES` (→ audit) | —                                                             |
+| Error        | ✅ `PARTICULARSOFTWARE_LICENSE` | ✅ `TRANSPORTTYPE` + `CONNECTIONSTRING` | ✅ `RAVENDB_CONNECTIONSTRING`, or `STORAGETYPE` + `DATABASE_CONNECTIONSTRING` | ✅ `REMOTEINSTANCES` (→ audit) | —                                                             |
 | Audit        | ✅                              | ✅                                      | ✅                            | —                             | —                                                             |
 | Monitoring   | ✅                              | ✅                                      | —                            | —                             | —                                                             |
 | ServicePulse | ✅                              | —                                      | —                            | —                             | ✅ `SERVICECONTROL_URL` (→ error) + `MONITORING_URL` (→ monitoring, or `"!"` when no monitoring) |
@@ -299,6 +334,12 @@ The Error instance can additionally receive opt-in env vars from caller-chained 
 - `WithThroughputReporting(new ThroughputReportingRabbitMq(apiUrl?, userName?, password?))` → `LICENSINGCOMPONENT_RABBITMQ_APIURL` + `..._USERNAME` + `..._PASSWORD` (each only when supplied)
 - `WithThroughputReporting(new ThroughputReportingAmazonSqs(accessKey?, secretKey?, profile?, region?, prefix?))` → `LICENSINGCOMPONENT_AMAZONSQS_ACCESSKEY` + `..._SECRETKEY` + `..._PROFILE` + `..._REGION` + `..._PREFIX` (each only when supplied)
 - `WithThroughputReporting(new ThroughputReportingSqlServer(connectionString?, additionalCatalogs?))` → `LICENSINGCOMPONENT_SQLSERVER_CONNECTIONSTRING` + `..._ADDITIONALCATALOGS` (each only when supplied)
+
+Error and audit instances backed by SQL Server or PostgreSQL additionally receive (see [Database schema and message body storage](#database-schema-and-message-body-storage)):
+
+- `STORAGETYPE` (`SQLServer` / `PostgreSQL`) + `DATABASE_CONNECTIONSTRING` from the persistence annotation. The images set `StorageType=RavenDB`; ServiceControl reads the uppercase name first, so it takes precedence. With PostgreSQL token authentication, the connection string also carries `Username`, `Token Authentication` and optionally `Token Scope`.
+- `WithDatabaseSchema(schema)` → `DATABASE_SCHEMA`
+- `MESSAGEBODY_STORAGETYPE` and the provider's settings: `MESSAGEBODY_FILESYSTEM_STORAGEPATH` (plus a volume), `MESSAGEBODY_AZURE_CONNECTIONSTRING` or `..._SERVICEURI` + `..._MANAGEDIDENTITYCLIENTID` + `..._CONTAINERNAME`, or `MESSAGEBODY_S3_BUCKETNAME` + `..._KEYPREFIX` + `..._REGION` + `..._SERVICEURL` + `..._ACCESSKEYID` + `..._SECRETACCESSKEY` (optional ones only when supplied)
 
 The Monitoring instance can additionally receive `MONITORING_SERVICECONTROLTHROUGHPUTDATAQUEUE` via `WithThroughputQueueFrom(error)` (copies the queue name off the error instance's `ThroughputQueueAnnotation`) or `WithThroughputQueue(name)` (sets it directly).
 

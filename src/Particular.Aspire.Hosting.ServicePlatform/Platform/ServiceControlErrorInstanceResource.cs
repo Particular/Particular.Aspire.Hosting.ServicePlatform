@@ -1,6 +1,7 @@
 namespace Particular.Aspire.Hosting.ServicePlatform.Platform;
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using global::Aspire.Hosting.ApplicationModel;
 using Particular.Aspire.Hosting.ServicePlatform.Persistence;
@@ -44,8 +45,7 @@ public sealed class ServiceControlErrorInstanceResource : ContainerResource, IPl
 
             //cannot use braces in the builder.Append because it unescapes them at the next layer
             //so precompute them
-            var jsonNodes = Annotations
-                .OfType<RemoteInstanceAnnotation>()
+            var jsonNodes = OnePerStore(Annotations.OfType<RemoteInstanceAnnotation>())
                 .Select(x =>
                     ReferenceExpression.Create($"{{\"api_uri\": \"{x.Endpoint}\"}}")
                 ).ToList();
@@ -63,6 +63,28 @@ public sealed class ServiceControlErrorInstanceResource : ContainerResource, IPl
 
             builder.AppendLiteral("]");
             return builder.Build();
+        }
+    }
+
+    // Audit instances that share a store ingest into the same tables, so querying more than one of them would show each
+    // audit message more than once. Only the first one registered is queried; the others keep ingesting. This runs when
+    // the environment is evaluated, so the persistence and schema of each instance are final.
+    static IEnumerable<RemoteInstanceAnnotation> OnePerStore(IEnumerable<RemoteInstanceAnnotation> remotes)
+    {
+        var stores = new List<InstanceStore>();
+        foreach (var remote in remotes)
+        {
+            if (InstanceStore.TryResolve(remote.Instance, out var store))
+            {
+                if (stores.Exists(registered => registered.IsSameStoreAs(store)))
+                {
+                    continue;
+                }
+
+                stores.Add(store);
+            }
+
+            yield return remote;
         }
     }
 }
