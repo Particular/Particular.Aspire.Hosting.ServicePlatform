@@ -31,13 +31,6 @@ static class PlatformEnvironment
                 public const string ManagementUrl = "LICENSINGCOMPONENT_ASB_MANAGEMENTURL";
             }
 
-            public static class RabbitMq
-            {
-                public const string ApiUrl = "LICENSINGCOMPONENT_RABBITMQ_APIURL";
-                public const string Username = "LICENSINGCOMPONENT_RABBITMQ_USERNAME";
-                public const string Password = "LICENSINGCOMPONENT_RABBITMQ_PASSWORD";
-            }
-
             public static class AmazonSqs
             {
                 public const string AccessKey = "LICENSINGCOMPONENT_AMAZONSQS_ACCESSKEY";
