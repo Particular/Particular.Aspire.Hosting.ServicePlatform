@@ -1,12 +1,12 @@
-namespace Particular.Aspire.Hosting.ServicePlatform.Persistence;
+namespace Particular.Aspire.Hosting.ServicePlatform.Storage;
 
 using global::Aspire.Hosting.ApplicationModel;
 
 /// <summary>
-/// Optional settings for PostgreSQL persistence. They're added to the connection string the Error and Audit instances use.
+/// Optional settings for PostgreSQL storage. They're added to the connection string the Error and Audit instances use.
 /// https://docs.particular.net/servicecontrol/storage/postgresql/
 /// </summary>
-public sealed class PostgreSqlPersistenceSettings
+public sealed class PostgreSqlStorageSettings
 {
     /// <summary>
     /// Connects with a token instead of a password, by adding <c>Token Authentication</c> to the connection string.

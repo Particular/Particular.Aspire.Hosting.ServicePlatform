@@ -13,7 +13,7 @@ public class PublishPlatformWithCustomEndpointPortsApprovalTest : AspireApplicat
             .AddParticularPlatform("particular")
             .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
 
-        var persistence = platform.AddPersistenceRavenDb("particular-persistence");
+        var persistence = platform.AddStorageRavenDB("particular-persistence");
 
         var error = platform.AddServiceControlErrorInstance("particular-error", persistence)
             .WithEndpoint("http", e => { e.Port = 13333; e.IsExternal = true; });

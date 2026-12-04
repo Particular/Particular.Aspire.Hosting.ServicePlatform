@@ -8,9 +8,10 @@ using global::Aspire.Hosting.ApplicationModel;
 using MessageBodyStorage;
 using NUnit.Framework;
 using Persistence;
+using Storage;
 using TestResources;
 
-public class PostgreSqlPersistenceSettingsTests
+public class PostgreSqlStorageSettingsTests
 {
     [Test]
     public void Should_reject_a_username_without_token_authentication()
@@ -19,7 +20,7 @@ public class PostgreSqlPersistenceSettingsTests
         var builder = context.Builder;
         var platform = builder.AddParticularPlatform("particular");
 
-        var exception = Assert.Throws<ArgumentException>(() => platform.WithPersistencePostgreSql(
+        var exception = Assert.Throws<ArgumentException>(() => platform.WithStoragePostgreSql(
             builder.AddDummyConnectionString("servicecontrol-db"),
             new MessageBodyStorageFileSystem(),
             settings => settings.Username = ReferenceExpression.Create($"servicecontrol")));
@@ -34,7 +35,7 @@ public class PostgreSqlPersistenceSettingsTests
         var builder = context.Builder;
         var platform = builder.AddParticularPlatform("particular");
 
-        var exception = Assert.Throws<ArgumentException>(() => platform.WithPersistencePostgreSql(
+        var exception = Assert.Throws<ArgumentException>(() => platform.WithStoragePostgreSql(
             builder.AddDummyConnectionString("servicecontrol-db"),
             new MessageBodyStorageFileSystem(),
             settings =>
@@ -99,6 +100,6 @@ public class PostgreSqlPersistenceSettingsTests
         PersistenceEnvironment.GetDatabaseConnectionStrings(
             builder,
             database,
-            platform => platform.WithPersistencePostgreSql(database, new MessageBodyStorageFileSystem(), settings => settings.TokenAuthentication = PostgreSqlTokenAuthentication.AzureEntraId),
+            platform => platform.WithStoragePostgreSql(database, new MessageBodyStorageFileSystem(), settings => settings.TokenAuthentication = PostgreSqlTokenAuthentication.AzureEntraId),
             cancellationToken);
 }

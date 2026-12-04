@@ -22,7 +22,7 @@ public class PublishPlatformDefaultsAmazonSqsUsageReportingApprovalTest : Aspire
                 });
 
         platform
-            .AddServiceControlErrorInstance("particular-error", platform.AddPersistenceRavenDb("particular-persistence"))
+            .AddServiceControlErrorInstance("particular-error", platform.AddStorageRavenDB("particular-persistence"))
             .WithThroughputReporting(new ThroughputReportingAmazonSqs(
                 accesskey.Resource,
                 secretKey.Resource,

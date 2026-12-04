@@ -22,7 +22,7 @@ public class MessageBodyStorageTests
         var services = await PublishAndGetComposeServices(platform =>
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
-            platform.WithPersistenceSqlServer(database,
+            platform.WithStorageSqlServer(database,
                 MessageBodyStorageAzureBlob.FromConnectionString(platform.ApplicationBuilder.AddDummyConnectionString("blobs").Resource));
 
             var error = platform.AddServiceControlErrorInstance("error", database);
@@ -46,8 +46,8 @@ public class MessageBodyStorageTests
             var errorDatabase = platform.ApplicationBuilder.AddDummyConnectionString("error-db");
             var auditDatabase = platform.ApplicationBuilder.AddDummyConnectionString("audit-db");
             platform
-                .WithPersistenceSqlServer(errorDatabase, new MessageBodyStorageFileSystem())
-                .WithPersistencePostgreSql(auditDatabase, new MessageBodyStorageS3(ReferenceExpression.Create($"bodies-bucket")));
+                .WithStorageSqlServer(errorDatabase, new MessageBodyStorageFileSystem())
+                .WithStoragePostgreSql(auditDatabase, new MessageBodyStorageS3(ReferenceExpression.Create($"bodies-bucket")));
 
             var error = platform.AddServiceControlErrorInstance("error", errorDatabase);
             platform.AddServiceControlAuditInstance("audit", error, auditDatabase);
@@ -72,10 +72,10 @@ public class MessageBodyStorageTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.Throws<ArgumentException>(() => platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem("bodies")));
-            Assert.Throws<ArgumentException>(() => platform.WithPersistenceSqlServer(database, MessageBodyStorageAzureBlob.FromConnectionString(blobs, containerName: "bodies")));
-            Assert.Throws<ArgumentException>(() => platform.WithPersistencePostgreSql(database, new MessageBodyStorageS3(ReferenceExpression.Create($"bucket"), keyPrefix: "bodies/")));
-            Assert.DoesNotThrow(() => platform.WithPersistenceSqlServer(database, MessageBodyStorageAzureBlob.FromConnectionString(blobs)));
+            Assert.Throws<ArgumentException>(() => platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem("bodies")));
+            Assert.Throws<ArgumentException>(() => platform.WithStorageSqlServer(database, MessageBodyStorageAzureBlob.FromConnectionString(blobs, containerName: "bodies")));
+            Assert.Throws<ArgumentException>(() => platform.WithStoragePostgreSql(database, new MessageBodyStorageS3(ReferenceExpression.Create($"bucket"), keyPrefix: "bodies/")));
+            Assert.DoesNotThrow(() => platform.WithStorageSqlServer(database, MessageBodyStorageAzureBlob.FromConnectionString(blobs)));
         }
     }
 
@@ -89,9 +89,9 @@ public class MessageBodyStorageTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(() => platform.WithPersistenceSqlServer(database, null!),
+            Assert.That(() => platform.WithStorageSqlServer(database, null!),
                 Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("messageBodyStorage"));
-            Assert.That(() => platform.WithPersistencePostgreSql(database, null!),
+            Assert.That(() => platform.WithStoragePostgreSql(database, null!),
                 Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("messageBodyStorage"));
         }
     }

@@ -13,7 +13,7 @@ public class PublishPlatformDefaultsWithManualErrorAndAuditApprovalTest : Aspire
             .AddParticularPlatform("particular")
             .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
 
-        var persistence = platform.AddPersistenceRavenDb("custom-persistence");
+        var persistence = platform.AddStorageRavenDB("custom-persistence");
         var error = platform.AddServiceControlErrorInstance("custom-error", persistence);
         platform.AddServiceControlAuditInstance("custom-audit", error, persistence);
 

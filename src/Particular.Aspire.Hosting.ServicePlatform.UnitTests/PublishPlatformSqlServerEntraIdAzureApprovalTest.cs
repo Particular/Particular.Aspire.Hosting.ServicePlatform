@@ -19,7 +19,7 @@ public class PublishPlatformSqlServerEntraIdAzureApprovalTest : AspireApplicatio
         var platform = builder
             .AddParticularPlatform("particular")
             .WithTransportSqlServer(builder.AddDummyConnectionString("transport-connection"))
-            .WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
+            .WithStorageSqlServer(database, new MessageBodyStorageFileSystem());
 
         var error = platform.AddServiceControlErrorInstance("particular-error", database)
             .WithAzureUserAssignedIdentity(identity);

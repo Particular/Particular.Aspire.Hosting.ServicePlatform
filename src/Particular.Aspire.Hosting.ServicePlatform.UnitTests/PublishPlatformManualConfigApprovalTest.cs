@@ -14,7 +14,7 @@ public class PublishPlatformManualConfigApprovalTest : AspireApplicationPublishi
             .AddParticularPlatform("particular")
             .WithTransportAzureServiceBus(param);
 
-        var persistence = platform.AddPersistenceRavenDb("particular-persistence");
+        var persistence = platform.AddStorageRavenDB("particular-persistence");
         var servicecontrol = platform.AddServiceControlErrorInstance("particular-error", persistence);
         var monitoring = platform.AddServiceControlMonitoringInstance("particular-monitoring");
         platform.AddServicePulse("particular-servicepulse", servicecontrol, monitoring);

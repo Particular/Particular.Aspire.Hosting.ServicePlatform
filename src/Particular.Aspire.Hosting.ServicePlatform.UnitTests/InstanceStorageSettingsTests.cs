@@ -16,7 +16,7 @@ public class InstanceStorageSettingsTests
     {
         var exception = Assert.ThrowsAsync<InvalidOperationException>(() => Publish(platform =>
         {
-            var persistence = platform.AddPersistenceRavenDb("ravendb");
+            var persistence = platform.AddStorageRavenDB("ravendb");
             platform.AddServiceControlErrorInstance("error", persistence)
                 .WithDatabaseSchema("errors");
         }, cancellationToken));
@@ -29,7 +29,7 @@ public class InstanceStorageSettingsTests
     {
         var exception = Assert.ThrowsAsync<InvalidOperationException>(() => Publish(platform =>
         {
-            var persistence = platform.AddPersistenceRavenDb("ravendb");
+            var persistence = platform.AddStorageRavenDB("ravendb");
             var error = platform.AddServiceControlErrorInstance("error", persistence);
             platform.AddServiceControlAuditInstance("audit", error, persistence)
                 .WithMessageBodyStorage(new MessageBodyStorageFileSystem());
@@ -44,7 +44,7 @@ public class InstanceStorageSettingsTests
         var exception = Assert.ThrowsAsync<InvalidOperationException>(() => Publish(platform =>
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
-            platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
+            platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("error", database)
                 .WithDatabaseSchema("sc_audit");
@@ -62,8 +62,8 @@ public class InstanceStorageSettingsTests
         {
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
             _ = engine == "SqlServer"
-                ? platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem())
-                : platform.WithPersistencePostgreSql(database, new MessageBodyStorageFileSystem());
+                ? platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem())
+                : platform.WithStoragePostgreSql(database, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("error", database);
             platform.AddServiceControlAuditInstance("audit", error, database)
@@ -78,7 +78,7 @@ public class InstanceStorageSettingsTests
         {
             var errorDatabase = platform.ApplicationBuilder.AddDummyConnectionString("error-db");
             var auditDatabase = platform.ApplicationBuilder.AddDummyConnectionString("audit-db");
-            platform.WithPersistenceSqlServer(errorDatabase, new MessageBodyStorageFileSystem()).WithPersistenceSqlServer(auditDatabase, new MessageBodyStorageFileSystem());
+            platform.WithStorageSqlServer(errorDatabase, new MessageBodyStorageFileSystem()).WithStorageSqlServer(auditDatabase, new MessageBodyStorageFileSystem());
 
             var error = platform.AddServiceControlErrorInstance("error", errorDatabase)
                 .WithDatabaseSchema("servicecontrol");
@@ -94,14 +94,14 @@ public class InstanceStorageSettingsTests
 
         Assert.DoesNotThrowAsync(() => Publish(platform =>
         {
-            var ravenDb = platform.AddPersistenceRavenDb("ravendb");
+            var ravenDb = platform.AddStorageRavenDB("ravendb");
             var database = platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db");
-            platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem());
+            platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem());
 
             // The schema is set while the instance still uses RavenDB
             error = platform.AddServiceControlErrorInstance("error", ravenDb)
                 .WithDatabaseSchema("errors")
-                .WithPersistence(database)
+                .WithStorage(database)
                 .Resource;
         }, cancellationToken));
 

@@ -21,7 +21,7 @@ public class PublishPlatformPostgreSqlPersistenceApprovalTest : AspireApplicatio
             .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
 
         var database = builder.AddDummyConnectionString("servicecontrol-db");
-        platform.WithPersistencePostgreSql(database, new MessageBodyStorageFileSystem());
+        platform.WithStoragePostgreSql(database, new MessageBodyStorageFileSystem());
 
         // The default container name uses the schema, even though the schema is set afterwards
         var error = platform.AddServiceControlErrorInstance("particular-error", database)

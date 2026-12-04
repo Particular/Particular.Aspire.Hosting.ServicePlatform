@@ -4,6 +4,7 @@ using System;
 using System.Linq;
 using global::Aspire.Hosting.ApplicationModel;
 using MessageBodyStorage;
+using Storage;
 using Transport;
 
 sealed class PostgreSqlPlatformPersistenceAnnotation(

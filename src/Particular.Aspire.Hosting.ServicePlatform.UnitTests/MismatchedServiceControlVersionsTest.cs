@@ -30,7 +30,7 @@ public class MismatchedServiceControlVersionsTest
             .AddParticularPlatform("particular")
             .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
 
-        var persistence = platform.AddPersistenceRavenDb("particular-persistence");
+        var persistence = platform.AddStorageRavenDB("particular-persistence");
 
         platform.AddServiceControlErrorInstance("particular-error", persistence)
             .WithImage("particular/servicecontrol", "6.0.0");

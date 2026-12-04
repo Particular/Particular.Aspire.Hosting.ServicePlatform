@@ -47,5 +47,5 @@ public class SqlServerPersistenceTests
 
     static Task<DatabaseConnectionStrings> GetDatabaseConnectionStrings<TConnection>(DistributedApplicationBuilder builder, IResourceBuilder<TConnection> database, CancellationToken cancellationToken)
         where TConnection : IResourceWithConnectionString =>
-        PersistenceEnvironment.GetDatabaseConnectionStrings(builder, database, platform => platform.WithPersistenceSqlServer(database, new MessageBodyStorageFileSystem()), cancellationToken);
+        PersistenceEnvironment.GetDatabaseConnectionStrings(builder, database, platform => platform.WithStorageSqlServer(database, new MessageBodyStorageFileSystem()), cancellationToken);
 }
