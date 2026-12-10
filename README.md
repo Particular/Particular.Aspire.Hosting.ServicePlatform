@@ -26,7 +26,7 @@ platform.AddDefaultComponents();
 builder.Build().Run();
 ```
 
-`AddPersistenceRavenDb()` adds a RavenDB container for ServiceControl to store its data in. `AddDefaultComponents()` wires up the Learning transport, ServiceControl error/audit/monitoring instances, and ServicePulse, using the persistence registered on the platform. If none is registered, it adds the RavenDB container itself and logs a warning: from the next major version, the persistence must be registered before calling it.
+`AddPersistenceRavenDb()` adds a RavenDB container for ServiceControl to store its data in. `AddDefaultComponents()` wires up the Learning transport, ServiceControl error/audit/monitoring instances, and ServicePulse, using the persistence registered on the platform. There's no default persistence, so register RavenDB, SQL Server or PostgreSQL (see below) before calling it.
 
 To attach an NServiceBus endpoint to the platform so it picks up the configured transport and license:
 

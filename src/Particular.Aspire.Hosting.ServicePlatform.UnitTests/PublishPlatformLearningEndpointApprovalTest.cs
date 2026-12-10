@@ -9,8 +9,9 @@ public class PublishPlatformLearningEndpointApprovalTest : AspireApplicationPubl
         builder.AddDockerComposeEnvironment("compose");
         var platform = builder
             .AddParticularPlatform("particular")
-            .WithTransportLearning("/tmp/.learningtransport")
-            .AddDefaultComponents();
+            .WithTransportLearning("/tmp/.learningtransport");
+        platform.AddPersistenceRavenDb("particular-persistence");
+        platform.AddDefaultComponents();
 
         builder.AddContainer("endpoint", "endpoint-container")
             .WithParticularPlatform(platform);
