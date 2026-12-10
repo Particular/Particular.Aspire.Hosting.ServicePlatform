@@ -4,6 +4,7 @@ using global::Aspire.Hosting;
 using global::Aspire.Hosting.Azure;
 using MessageBodyStorage;
 using Persistence;
+using Storage;
 using TestResources;
 
 // The setup the docs recommend for Azure Database for PostgreSQL with Microsoft Entra ID on Azure Container Apps:
@@ -21,7 +22,7 @@ public class PublishPlatformPostgreSqlEntraIdAzureApprovalTest : AspireApplicati
         var platform = builder
             .AddParticularPlatform("particular")
             .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"))
-            .WithPersistencePostgreSql(database, new MessageBodyStorageFileSystem(), settings =>
+            .WithStoragePostgreSql(database, new MessageBodyStorageFileSystem(), settings =>
             {
                 settings.TokenAuthentication = PostgreSqlTokenAuthentication.AzureEntraId;
                 settings.Username = identity.Resource.PrincipalName;

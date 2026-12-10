@@ -62,7 +62,7 @@ Annotations attached to the platform resource hold references to configuration o
 
 - **Transport** — consumer-supplied (such as `builder.AddAzureServiceBus(...)`) or platform-created (Learning transport creates its own connection-string resource). The integration doesn't own or extend those resource types; instead, a new annotation type is authored per transport. All transport annotations implement `IPlatformTransportAnnotation`; `WithTransportFrom(platform)` invokes `ApplyTo(...)` to project `TRANSPORTTYPE` + `CONNECTIONSTRING` onto platform components (Azure Service Bus and RabbitMQ share the `PlatformTransportAnnotation` base). Each annotation should stay minimal — only fields intrinsic to the transport itself. Configuration that describes how a *specific component* uses the transport (e.g., the SC error instance's throughput-reporting credentials for ASB) belongs on the component as an opt-in extension, not on the transport annotation. See [Opt-in extensions on child resources](#opt-in-extensions-on-child-resources) below.
 - **License parameter** — a plain `ParameterResource` named `{platform-name}-license` (secret), created in `AddParticularPlatform` and held in `PlatformLicenseAnnotation`. Its `Default` value has an auto-discovery search path (see [License configuration](#license-configuration)).
-- **Persistence reference** — `IPlatformPersistenceAnnotation` is attached by `WithPersistenceRavenDb(...)` (and, transitively, `AddPersistenceRavenDb(...)`), `WithPersistenceSqlServer(...)` or `WithPersistencePostgreSql(...)` to record which persistence resource the platform uses. The annotation holds a reference to the persistence `IResource` and an `ApplyConfig(EnvironmentCallbackContext)` method that projects the persistence env vars onto a consuming component.
+- **Persistence reference** — `IPlatformPersistenceAnnotation` is attached by `WithStorageRavenDB(...)` (and, transitively, `AddStorageRavenDB(...)`), `WithStorageSqlServer(...)` or `WithStoragePostgreSql(...)` to record which persistence resource the platform uses. The public API calls it *storage*, as ServiceControl does, to avoid confusion with NServiceBus persistence; the internal types keep the *persistence* name. The `Persistence` methods of 1.x (`AddPersistenceRavenDb`, `WithPersistenceRavenDb`, and `WithPersistence` on the instances) are obsolete and forward to the `Storage` ones. The annotation holds a reference to the persistence `IResource` and an `ApplyConfig(EnvironmentCallbackContext)` method that projects the persistence env vars onto a consuming component.
 
 > **Key Design:** When supporting a new transport (or persistence) integration, **do not subclass or extend existing annotation/resource types**. Instead, create a new annotation class for the integration, with any additional fields needed. This ensures configuration boundaries and extensibility, without growing or tightly coupling the platform's core annotations.
 
@@ -93,9 +93,9 @@ interface IPlatformPersistenceAnnotation : IResourceAnnotation {
 }
 ```
 
-The SQL Server and PostgreSQL annotations also implement the internal `IRelationalPlatformPersistenceAnnotation`, which adds the connection's default schema (`dbo` / `public`) and the message body storage passed to `WithPersistenceSqlServer` / `WithPersistencePostgreSql`. Instances that use one of them accept the per-instance database settings described in [Database schema and message body storage](#database-schema-and-message-body-storage); RavenDB-backed instances reject them. The marker keeps that distinction out of the RavenDB types.
+The SQL Server and PostgreSQL annotations also implement the internal `IRelationalPlatformPersistenceAnnotation`, which adds the connection's default schema (`dbo` / `public`) and the message body storage passed to `WithStorageSqlServer` / `WithStoragePostgreSql`. Instances that use one of them accept the per-instance database settings described in [Database schema and message body storage](#database-schema-and-message-body-storage); RavenDB-backed instances reject them. The marker keeps that distinction out of the RavenDB types.
 
-`WithPersistencePostgreSql(database, messageBodyStorage, settings => ...)` can also configure token authentication through `PostgreSqlPersistenceSettings` (`TokenAuthentication` = `AzureEntraId` or `AwsRdsIam`, `Username`, `TokenScope`). The annotation then projects `DATABASE_CONNECTIONSTRING` as the database resource followed by `;Username=...;Token Authentication=...` (and `;Token Scope=...`), which ServiceControl reads and removes before connecting. It's a persistence setting rather than an instance setting because every instance that shares the database connects as the same role:
+`WithStoragePostgreSql(database, messageBodyStorage, settings => ...)` can also configure token authentication through `PostgreSqlStorageSettings` (`TokenAuthentication` = `AzureEntraId` or `AwsRdsIam`, `Username`, `TokenScope`). The annotation then projects `DATABASE_CONNECTIONSTRING` as the database resource followed by `;Username=...;Token Authentication=...` (and `;Token Scope=...`), which ServiceControl reads and removes before connecting. It's a persistence setting rather than an instance setting because every instance that shares the database connects as the same role:
 
 - `Username` is an `IExpressionValue`, so it can be a parameter or a deployment output such as `AzureUserAssignedIdentityResource.PrincipalName`. It is inserted unquoted, because quoting only works on a resolved value.
 - On Azure Container Apps, Aspire gives each container app its own managed identity and registers it as a PostgreSQL Entra administrator under the identity's name, which would give the error and audit instances different roles. Giving them a shared user-assigned identity (`AddAzureUserAssignedIdentity` / `WithAzureUserAssignedIdentity`) and using its principal name as `Username` avoids that without this package depending on `Aspire.Hosting.Azure`. Aspire also sets `AZURE_CLIENT_ID` and `AZURE_TOKEN_CREDENTIALS` on the container apps, which the default Azure credential chain uses.
@@ -103,7 +103,7 @@ The SQL Server and PostgreSQL annotations also implement the internal `IRelation
 
 A ServiceControl instance receives persistence in two steps:
 
-1. The component's `WithPersistence(persistence)` extension validates that `persistence` is a registered platform persistence (via `ParticularPlatformResource.TryGetPersistenceConfig`), then attaches a `WaitAnnotation` (`WaitUntilHealthy`), a dashboard relationship, and a copy of the matching `IPlatformPersistenceAnnotation`.
+1. The component's `WithStorage(storage)` extension validates that `persistence` is a registered platform persistence (via `ParticularPlatformResource.TryGetPersistenceConfig`), then attaches a `WaitAnnotation` (`WaitUntilHealthy`), a dashboard relationship, and a copy of the matching `IPlatformPersistenceAnnotation`.
 2. At env-var projection time the error/audit instance reads its `IPlatformPersistenceAnnotation` and calls `ApplyConfig(context)`. If no persistence annotation is present, it throws.
 
 When adding a new persistence implementation:
@@ -196,7 +196,7 @@ sequenceDiagram
         DAB->>Sub: TryAddSingleton PlatformReadinessState + TryAddEventingSubscriber
         AH->>Res: WithTransportLearning() / WithTransportAzureServiceBus(...) / WithTransportRabbitMQ(...) / WithTransportAmazonSqs(...) / WithTransportSqlServer(...)
         Note right of Res: Attach IPlatformTransportAnnotation (Learning also creates and parents its own connection-string resource).
-        AH->>Res: AddPersistenceRavenDb("raven")
+        AH->>Res: AddStorageRavenDB("raven")
         Note right of Res: Create RavenDB connection-string resource (parent relationship + wait). Attach IPlatformPersistenceAnnotation to platform.
         AH->>Res: AddServiceControlErrorInstance / AddServiceControlAuditInstance / AddServiceControlMonitoringInstance / AddServicePulse
         Note right of Res: Each IPlatformComponent child created with Parent=platform. License, transport, persistence, run-mode and WaitAnnotations wired NOW. Env vars projected via callbacks at manifest/runtime time.
@@ -256,7 +256,7 @@ var platform = builder.AddParticularPlatform("platform")
                                               //    .WithTransportRabbitMQ(RabbitMqRouting.QuorumConventionalRouting, rabbit)
                                               //    .WithTransportAmazonSqs("us-east-1", accessKey, secretKey)
 
-var persistence = platform.AddPersistenceRavenDb("ravendb");
+var persistence = platform.AddStorageRavenDB("ravendb");
 
 var tenantId       = builder.AddParameter("asb-tenant-id");
 var subscriptionId = builder.AddParameter("asb-subscription-id");

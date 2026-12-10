@@ -19,7 +19,7 @@ using TestResources;
 // the platform warns when it's used.
 public class DefaultPersistenceWarningTests
 {
-    const string WarningText = "so AddDefaultComponents added a RavenDB persistence";
+    const string WarningText = "so AddDefaultComponents added a RavenDB storage";
 
     [Test, CancelAfter(30_000)]
     public async Task Should_warn_when_no_persistence_is_registered(CancellationToken cancellationToken = default)
@@ -29,14 +29,14 @@ public class DefaultPersistenceWarningTests
         Assert.That(warnings, Has.Exactly(1).Matches<FakeLogRecord>(r =>
             r.Message.Contains(WarningText)
             && r.Message.Contains("platform 'particular'")
-            && r.Message.Contains("AddPersistenceRavenDb(\"particular-persistence\")")));
+            && r.Message.Contains("AddStorageRavenDB(\"particular-persistence\")")));
     }
 
     [Test, CancelAfter(30_000)]
     public async Task Should_not_warn_when_RavenDB_is_registered(CancellationToken cancellationToken = default)
     {
         var warnings = await GetWarnings(
-            platform => platform.AddPersistenceRavenDb("particular-persistence"),
+            platform => platform.AddStorageRavenDB("particular-persistence"),
             cancellationToken).ConfigureAwait(false);
 
         Assert.That(warnings.Where(r => r.Message.Contains(WarningText)), Is.Empty);
@@ -46,7 +46,7 @@ public class DefaultPersistenceWarningTests
     public async Task Should_not_warn_when_SQL_Server_is_registered(CancellationToken cancellationToken = default)
     {
         var warnings = await GetWarnings(
-            platform => platform.WithPersistenceSqlServer(
+            platform => platform.WithStorageSqlServer(
                 platform.ApplicationBuilder.AddDummyConnectionString("servicecontrol-db"),
                 new MessageBodyStorageFileSystem()),
             cancellationToken).ConfigureAwait(false);

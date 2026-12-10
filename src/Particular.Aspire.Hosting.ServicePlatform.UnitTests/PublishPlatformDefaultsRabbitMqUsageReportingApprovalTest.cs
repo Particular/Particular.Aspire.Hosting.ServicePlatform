@@ -18,7 +18,7 @@ public class PublishPlatformDefaultsRabbitMqUsageReportingApprovalTest : AspireA
 
 #pragma warning disable CS0618 // Verifies the env vars still emitted for pinned pre-6.5 images
         platform
-            .AddServiceControlErrorInstance("particular-error", platform.AddPersistenceRavenDb("particular-persistence"))
+            .AddServiceControlErrorInstance("particular-error", platform.AddStorageRavenDB("particular-persistence"))
             .WithThroughputReporting(new ThroughputReportingRabbitMq(
                 builder.AddDummyConnectionString("throughput-connection", "connection-string-resource").Resource,
                 ReferenceExpression.Create($"ref-expression"),

@@ -1,6 +1,6 @@
 # Particular.Aspire.Hosting.ServicePlatform
 
-The `Particular.Aspire.Hosting.ServicePlatform` package is an [Aspire](https://aspire.dev/) hosting integration that runs the Particular Platform (the ServiceControl instances, ServicePulse, persistence, and message transport) as part of an Aspire AppHost. It is intended for developers and technical leads who run the platform locally during development and want the same AppHost to carry through to publish-mode deployments, without maintaining a separate set of infrastructure scripts.
+The `Particular.Aspire.Hosting.ServicePlatform` package is an [Aspire](https://aspire.dev/) hosting integration that runs the Particular Platform (the ServiceControl instances, ServicePulse, storage, and message transport) as part of an Aspire AppHost. It is intended for developers and technical leads who run the platform locally during development and want the same AppHost to carry through to publish-mode deployments, without maintaining a separate set of infrastructure scripts.
 
 See the [Aspire documentation](https://docs.particular.net/platform/aspire) for more details on how to use it.
 
@@ -20,13 +20,13 @@ Add the Particular Service Platform to your AppHost with sensible defaults:
 var builder = DistributedApplication.CreateBuilder(args);
 
 var platform = builder.AddParticularPlatform("particular");
-platform.AddPersistenceRavenDb("particular-persistence");
+platform.AddStorageRavenDB("particular-persistence");
 platform.AddDefaultComponents();
 
 builder.Build().Run();
 ```
 
-`AddPersistenceRavenDb()` adds a RavenDB container for ServiceControl to store its data in. `AddDefaultComponents()` wires up the Learning transport, ServiceControl error/audit/monitoring instances, and ServicePulse, using the persistence registered on the platform. If none is registered, it adds the RavenDB container itself and logs a warning: from the next major version, the persistence must be registered before calling it.
+`AddStorageRavenDB()` adds a RavenDB container for ServiceControl to store its data in. `AddDefaultComponents()` wires up the Learning transport, ServiceControl error/audit/monitoring instances, and ServicePulse, using the storage registered on the platform. If none is registered, it adds the RavenDB container itself and logs a warning: from the next major version, the storage must be registered before calling it.
 
 To attach an NServiceBus endpoint to the platform so it picks up the configured transport and license:
 
@@ -35,7 +35,7 @@ builder.AddProject<Projects.MyEndpoint>("my-endpoint")
     .WithParticularPlatform(platform);
 ```
 
-For production use, swap the defaults for a real transport, persistence store, and license:
+For production use, swap the defaults for a real transport, storage, and license:
 
 ```csharp
 var asb = builder.AddAzureServiceBus("asb");
@@ -44,7 +44,7 @@ var ravenDb = builder.AddRavenDB("ravendb");
 builder
     .AddParticularPlatform("particular")
     .WithTransportAzureServiceBus(asb)
-    .WithPersistenceRavenDb(ravenDb)
+    .WithStorageRavenDB(ravenDb)
     .WithLicenseFromFile("license.xml")
     .AddDefaultComponents();
 ```
@@ -58,7 +58,7 @@ var blobServiceUri = builder.AddParameter("blob-service-uri");
 var platform = builder
     .AddParticularPlatform("particular")
     .WithTransportAzureServiceBus(asb)
-    .WithPersistenceSqlServer(serviceControlDb, MessageBodyStorageAzureBlob.FromServiceUri(blobServiceUri.Resource)); // or .WithPersistencePostgreSql(...)
+    .WithStorageSqlServer(serviceControlDb, MessageBodyStorageAzureBlob.FromServiceUri(blobServiceUri.Resource)); // or .WithStoragePostgreSql(...)
 
 var error = platform.AddServiceControlErrorInstance("error", serviceControlDb);
 
@@ -84,7 +84,7 @@ var blobServiceUri = builder.AddParameter("blob-service-uri");
 var platform = builder
     .AddParticularPlatform("particular")
     .WithTransportAzureServiceBus(asb)
-    .WithPersistencePostgreSql(serviceControlDb, MessageBodyStorageAzureBlob.FromServiceUri(blobServiceUri.Resource), settings =>
+    .WithStoragePostgreSql(serviceControlDb, MessageBodyStorageAzureBlob.FromServiceUri(blobServiceUri.Resource), settings =>
     {
         settings.TokenAuthentication = PostgreSqlTokenAuthentication.AzureEntraId; // or AwsRdsIam
         settings.Username = identity.Resource.PrincipalName; // a parameter, or ReferenceExpression.Create($"role-name")

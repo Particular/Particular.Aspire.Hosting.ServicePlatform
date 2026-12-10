@@ -13,14 +13,14 @@ static class PlatformComponentExtensions
         IResourceWithParent<ParticularPlatformResource>
     {
         /// <summary>
-        /// Internal implementation of WithPersistence with a looser type signature than the public api
-        /// See <see cref="ErrorInstanceExtensions.WithPersistence"/> or <see cref="AuditInstanceExtensions.WithPersistence"/>
+        /// Internal implementation of WithStorage with a looser type signature than the public api
+        /// See <see cref="ErrorInstanceExtensions.WithStorage"/> or <see cref="AuditInstanceExtensions.WithStorage"/>
         /// </summary>
         internal IResourceBuilder<T> WithPersistenceAnnotation(IResourceBuilder<IResource> persistence)
         {
             if (!resource.Resource.Parent.TryGetPersistenceConfig(persistence.Resource, out var persistenceConfig))
             {
-                throw new Exception($"Resource '{persistence.Resource.Name}' is not a platform persistence. Persistence resources must be registered via platform.WithPersistenceXXX() extensions first");
+                throw new Exception($"Resource '{persistence.Resource.Name}' is not a platform storage. Storage resources must be registered via platform.WithStorageXXX() extensions first");
             }
             return resource
                 //must use wait annotation explicitly inside the platform hierarchy

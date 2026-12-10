@@ -15,7 +15,7 @@ public class PublishPlatformDefaultsWithAsbThroughputSettingsApprovalTest : Aspi
             .AddParticularPlatform("particular")
             .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
 
-        platform.AddServiceControlErrorInstance("particular-error", platform.AddPersistenceRavenDb("particular-persistence"))
+        platform.AddServiceControlErrorInstance("particular-error", platform.AddStorageRavenDB("particular-persistence"))
             .WithThroughputReporting(new ThroughputReportingAzureServiceBus(
                 builder.AddDummyConnectionString("throughput-connection", "connection-string-resource").Resource,
                 ReferenceExpression.Create($"ref-expression"),

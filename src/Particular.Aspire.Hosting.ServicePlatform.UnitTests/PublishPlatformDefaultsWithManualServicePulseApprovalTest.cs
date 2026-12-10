@@ -13,7 +13,7 @@ public class PublishPlatformDefaultsWithManualServicePulseApprovalTest : AspireA
             .AddParticularPlatform("particular")
             .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
 
-        var persistence = platform.AddPersistenceRavenDb("custom-persistence");
+        var persistence = platform.AddStorageRavenDB("custom-persistence");
         var error = platform.AddServiceControlErrorInstance("custom-error", persistence);
         platform.AddServicePulse("custom-servicepulse", error);
 

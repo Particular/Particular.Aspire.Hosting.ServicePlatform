@@ -13,7 +13,7 @@ public class PublishPlatformWithCustomQueueNamesApprovalTest : AspireApplication
             .AddParticularPlatform("particular")
             .WithTransportAzureServiceBus(builder.AddDummyConnectionString("transport-connection"));
 
-        var persistence = platform.AddPersistenceRavenDb("particular-persistence");
+        var persistence = platform.AddStorageRavenDB("particular-persistence");
 
         var error = platform.AddServiceControlErrorInstance("particular-error", persistence)
             .WithErrorQueueName("custom-error-queue")
