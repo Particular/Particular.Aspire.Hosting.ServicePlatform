@@ -298,7 +298,7 @@ The Error instance can additionally receive opt-in env vars from caller-chained 
 
 - `WithThroughputQueue(name)` → `LICENSINGCOMPONENT_SERVICECONTROLTHROUGHPUTDATAQUEUE`
 - `WithThroughputReporting(new ThroughputReportingAzureServiceBus(tenantId, subscriptionId, clientId, clientSecret, serviceBusName?, managementUrl?))` → `LICENSINGCOMPONENT_ASB_TENANTID` + `..._SUBSCRIPTIONID` + `..._CLIENTID` + `..._CLIENTSECRET` (and `..._SERVICEBUSNAME` / `..._MANAGEMENTURL` when those optional arguments are supplied)
-- `WithThroughputReporting(new ThroughputReportingRabbitMq(apiUrl?, userName?, password?))` (obsolete) → `LICENSINGCOMPONENT_RABBITMQ_APIURL` + `..._USERNAME` + `..._PASSWORD` (each only when supplied). ServiceControl 6.5 and later ignore these variables; they only affect pinned older image tags.
+- `ThroughputReportingRabbitMq` is obsolete with an error and removed in version 3.0.0, in [`obsoletes-v2.cs`](https://github.com/Particular/Particular.Aspire.Hosting.ServicePlatform/blob/main/src/Particular.Aspire.Hosting.ServicePlatform/obsoletes-v2.cs). ServiceControl 6.5 and later ignore the `LICENSINGCOMPONENT_RABBITMQ_*` variables it set, and use the RabbitMQ management API of the transport instead.
 - `WithThroughputReporting(new ThroughputReportingAmazonSqs(accessKey?, secretKey?, profile?, region?, prefix?))` → `LICENSINGCOMPONENT_AMAZONSQS_ACCESSKEY` + `..._SECRETKEY` + `..._PROFILE` + `..._REGION` + `..._PREFIX` (each only when supplied)
 - `WithThroughputReporting(new ThroughputReportingSqlServer(connectionString?, additionalCatalogs?))` → `LICENSINGCOMPONENT_SQLSERVER_CONNECTIONSTRING` + `..._ADDITIONALCATALOGS` (each only when supplied)
 
