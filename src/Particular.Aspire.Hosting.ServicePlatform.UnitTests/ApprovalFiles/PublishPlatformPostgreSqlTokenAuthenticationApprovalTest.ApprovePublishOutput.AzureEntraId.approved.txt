@@ -1,0 +1,102 @@
+File: .env
+==
+# Parameter database-role
+DATABASE_ROLE=
+
+# Parameter particular-license
+PARTICULAR_LICENSE=
+
+
+==
+File: docker-compose.yaml
+==
+services:
+  compose-dashboard:
+    image: "mcr.microsoft.com/aspire/nightly/dashboard:17.0"
+    environment:
+      ASPIRE_DASHBOARD_TELEMETRY_OPTOUT: "true"
+    ports:
+      - "18888"
+    expose:
+      - "18889"
+      - "18890"
+    networks:
+      - "aspire"
+    restart: "always"
+  particular-error:
+    image: "particular/servicecontrol:latest"
+    command:
+      - "--setup-and-run"
+    environment:
+      STORAGETYPE: "PostgreSQL"
+      DATABASE_CONNECTIONSTRING: "Host=db.example.com;Database=servicecontrol;SSL Mode=Require;Username=${DATABASE_ROLE};Token Authentication=AzureEntraId;Token Scope=https://ossrdbms-aad.database.windows.net/.default"
+      REMOTEINSTANCES: "[{\"api_uri\": \"http://particular-audit:44444\"}]"
+      PARTICULARSOFTWARE_LICENSE: "${PARTICULAR_LICENSE}"
+      TRANSPORTTYPE: "NetStandardAzureServiceBus"
+      CONNECTIONSTRING: "Name=transport-connection"
+      SERVICEBUS_ERRORQUEUE: "error"
+      MESSAGEBODY_STORAGETYPE: "FileSystem"
+      MESSAGEBODY_FILESYSTEM_STORAGEPATH: "/home/app/bodies"
+    expose:
+      - "33333"
+    volumes:
+      - type: "volume"
+        target: "/home/app"
+        source: "testhost-4c08e69fe7-servicecontrol-db-public-bodies"
+        read_only: false
+    networks:
+      - "aspire"
+  particular-monitoring:
+    image: "particular/servicecontrol-monitoring:latest"
+    command:
+      - "--setup-and-run"
+    environment:
+      PARTICULARSOFTWARE_LICENSE: "${PARTICULAR_LICENSE}"
+      TRANSPORTTYPE: "NetStandardAzureServiceBus"
+      CONNECTIONSTRING: "Name=transport-connection"
+    expose:
+      - "33633"
+    networks:
+      - "aspire"
+  particular-audit:
+    image: "particular/servicecontrol-audit:latest"
+    command:
+      - "--setup-and-run"
+    environment:
+      STORAGETYPE: "PostgreSQL"
+      DATABASE_CONNECTIONSTRING: "Host=db.example.com;Database=servicecontrol;SSL Mode=Require;Username=${DATABASE_ROLE};Token Authentication=AzureEntraId;Token Scope=https://ossrdbms-aad.database.windows.net/.default"
+      PARTICULARSOFTWARE_LICENSE: "${PARTICULAR_LICENSE}"
+      TRANSPORTTYPE: "NetStandardAzureServiceBus"
+      CONNECTIONSTRING: "Name=transport-connection"
+      SERVICEBUS_AUDITQUEUE: "audit"
+      MESSAGEBODY_STORAGETYPE: "FileSystem"
+      MESSAGEBODY_FILESYSTEM_STORAGEPATH: "/home/app/bodies"
+    expose:
+      - "44444"
+    volumes:
+      - type: "volume"
+        target: "/home/app"
+        source: "testhost-4c08e69fe7-servicecontrol-db-sc-audit-bodies"
+        read_only: false
+    networks:
+      - "aspire"
+  particular-servicepulse:
+    image: "particular/servicepulse:latest"
+    environment:
+      SERVICECONTROL_URL: "http://particular-error:33333"
+      MONITORING_URL: "http://particular-monitoring:33633"
+      PARTICULARSOFTWARE_LICENSE: "${PARTICULAR_LICENSE}"
+    expose:
+      - "9090"
+    networks:
+      - "aspire"
+networks:
+  aspire:
+    driver: "bridge"
+volumes:
+  testhost-4c08e69fe7-servicecontrol-db-public-bodies:
+    driver: "local"
+  testhost-4c08e69fe7-servicecontrol-db-sc-audit-bodies:
+    driver: "local"
+
+==

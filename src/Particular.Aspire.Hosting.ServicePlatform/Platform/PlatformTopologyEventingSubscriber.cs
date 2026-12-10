@@ -12,6 +12,7 @@ using global::Aspire.Hosting.Lifecycle;
 using Licensing;
 using Transport;
 using Microsoft.Extensions.Logging;
+using Persistence;
 
 //Validates the platform topology at startup and displays an unhealthy state if no children are defined.
 //This also means the dashboard shows the platform as Starting with an error message instead of Running with missing children, which is more intuitive for users and easier to troubleshoot.
@@ -27,7 +28,7 @@ sealed class PlatformTopologyEventingSubscriber(
         DistributedApplicationExecutionContext executionContext,
         CancellationToken cancellationToken = default)
     {
-        eventing.Subscribe<BeforeStartEvent>(OnBeforeStart);
+        eventing.Subscribe<BeforeStartEvent>((evt, token) => OnBeforeStart(evt, executionContext.IsPublishMode, token));
         eventing.Subscribe<ResourceReadyEvent>(OnResourceReady);
         eventing.Subscribe<ResourceStoppedEvent>(OnResourceStopped);
         return Task.CompletedTask;
@@ -35,16 +36,16 @@ sealed class PlatformTopologyEventingSubscriber(
 
     // BeforeStartEvent fires after all resources are registered but before the orchestrator launches any.
     // DistributedApplicationModel is only reachable via evt.Services (the app DI container), not on the event itself.
-    async Task OnBeforeStart(BeforeStartEvent evt, CancellationToken cancellationToken)
+    async Task OnBeforeStart(BeforeStartEvent evt, bool isPublishMode, CancellationToken cancellationToken)
     {
         var model = evt.Model;
         foreach (var platform in model.Resources.OfType<ParticularPlatformResource>())
         {
-            await Configure(model, platform, cancellationToken).ConfigureAwait(false);
+            await Configure(model, platform, isPublishMode, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    async Task Configure(DistributedApplicationModel model, ParticularPlatformResource platform, CancellationToken cancellationToken)
+    async Task Configure(DistributedApplicationModel model, ParticularPlatformResource platform, bool isPublishMode, CancellationToken cancellationToken)
     {
         if (platform.TryGetLastAnnotation(out IPlatformTransportAnnotation? transport) && transport is RabbitMqTransportAnnotation rabbitMq)
         {
@@ -55,6 +56,8 @@ sealed class PlatformTopologyEventingSubscriber(
 
         await ValidateTopology(platform, children, cancellationToken).ConfigureAwait(false);
         ValidateContainerImageVersionAlignment(platform, children);
+        WarnIfPersistenceIsDefault(platform);
+        MessageBodyStorageValidation.Validate(model, platform, isPublishMode, logger);
         await ValidateLicense(platform, cancellationToken).ConfigureAwait(false);
 
         readinessState.Register(platform, children.Count);
@@ -193,6 +196,20 @@ sealed class PlatformTopologyEventingSubscriber(
                 "Platform '{Platform}' has mismatched ServiceControl container image versions: {Details}. " +
                 "All ServiceControl components should use the same version to ensure compatibility.",
                 platform.Name, details);
+        }
+    }
+
+    // AddDefaultComponents adds a RavenDB persistence when none is registered. From the next major version it throws
+    // instead, so users who rely on it hear about it before then.
+    void WarnIfPersistenceIsDefault(ParticularPlatformResource platform)
+    {
+        if (platform.TryGetLastAnnotation<DefaultPersistenceAnnotation>(out var defaultPersistence))
+        {
+            logger.LogWarning(
+                "No persistence is registered for platform '{Platform}', so AddDefaultComponents added a RavenDB persistence. " +
+                "From the next major version, AddDefaultComponents doesn't add one, and throws instead. " +
+                "Register the persistence before calling AddDefaultComponents, for example with AddPersistenceRavenDb(\"{Persistence}\"), which adds the same RavenDB persistence.",
+                platform.Name, defaultPersistence.Persistence.Name);
         }
     }
 

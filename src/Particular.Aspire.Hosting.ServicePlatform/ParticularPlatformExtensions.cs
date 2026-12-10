@@ -24,6 +24,11 @@ public static class ParticularPlatformExtensions
         /// RavenDB persistence are used. Components that have already been added individually are reused
         /// rather than duplicated.
         /// </summary>
+        /// <remarks>
+        /// Using the default RavenDB persistence logs a warning at startup. From the next major version, the persistence
+        /// must be registered before calling this method, with <c>AddPersistenceRavenDb</c>, <c>WithPersistenceRavenDb</c>,
+        /// <c>WithPersistenceSqlServer</c> or <c>WithPersistencePostgreSql</c>.
+        /// </remarks>
         /// <returns>The platform resource builder for chaining.</returns>
         public IResourceBuilder<ParticularPlatformResource> AddDefaultComponents()
         {
@@ -41,7 +46,7 @@ public static class ParticularPlatformExtensions
             var persistence = platformPersistenceAnnotations switch
             {
                 [var persistenceAnnotation] => platform.ApplicationBuilder.CreateResourceBuilder(persistenceAnnotation.Resource),
-                [] => platform.AddPersistenceRavenDb(platform.Resource.Name + "-persistence"),
+                [] => AddDefaultPersistence(),
                 _ => throw new ArgumentException("Multiple persistence annotations found for platform resource, default setup cannot continue"),
             };
 
@@ -77,6 +82,15 @@ public static class ParticularPlatformExtensions
                     _ => throw new Exception("More than one instance of " + typeof(T).Name + " found, cannot determine which one to use for default wiring")
                 };
             }
+
+            // Removed in the next major version, when AddDefaultComponents requires a registered persistence. Until then,
+            // the platform is marked, so that it warns at startup.
+            IResourceBuilder<RavenDbPlatformPersistenceResource> AddDefaultPersistence()
+            {
+                var ravenDb = platform.AddPersistenceRavenDb(platform.Resource.Name + "-persistence");
+                platform.WithAnnotation(new DefaultPersistenceAnnotation(ravenDb.Resource));
+                return ravenDb;
+            }
         }
 
         /// <summary>
@@ -107,7 +121,8 @@ public static class ParticularPlatformExtensions
 
         /// <summary>
         /// Adds a ServiceControl Audit instance to the platform. The audit instance is automatically registered
-        /// as a remote instance on the specified error instance.
+        /// as a remote instance on the specified error instance, unless an audit instance registered earlier stores
+        /// its data in the same SQL Server or PostgreSQL database and schema.
         /// </summary>
         /// <param name="name">The name of the audit instance resource in the Aspire application model.</param>
         /// <param name="serviceControl">The ServiceControl error instance to register this audit instance with.</param>
@@ -122,7 +137,7 @@ public static class ParticularPlatformExtensions
             ArgumentNullException.ThrowIfNull(persistence);
             if (!platform.Resource.TryGetPersistenceConfig(persistence.Resource, out _))
             {
-                throw new ArgumentException($"Persistence resource must be a persistence (e.g platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceRavenDb)})", nameof(persistence));
+                throw new ArgumentException($"Persistence resource must be a persistence (e.g platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceRavenDb)}, platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceSqlServer)} or platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistencePostgreSql)})", nameof(persistence));
             }
 
             var audit = platform.ApplicationBuilder
@@ -135,6 +150,7 @@ public static class ParticularPlatformExtensions
                     url.DisplayText = "ServiceControl Audit";
                 })
                 .WithRunModeArgs()
+                .WithStorageSettings()
                 .WithHttpHealthCheck("api/configuration", endpointName: ServiceControlAuditInstanceResource.HttpEndpointName);
 
             serviceControl.WithRemoteInstance(audit);
@@ -157,7 +173,7 @@ public static class ParticularPlatformExtensions
             ArgumentNullException.ThrowIfNull(persistence);
             if (!platform.Resource.TryGetPersistenceConfig(persistence.Resource, out _))
             {
-                throw new ArgumentException($"Persistence resource must be a persistence (e.g platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceRavenDb)})", nameof(persistence));
+                throw new ArgumentException($"Persistence resource must be a persistence (e.g platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceRavenDb)}, platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistenceSqlServer)} or platform.{nameof(ParticularServicePlatformPersistenceExtensions.WithPersistencePostgreSql)})", nameof(persistence));
             }
 
             var errorInstance = platform.ApplicationBuilder
@@ -170,6 +186,7 @@ public static class ParticularPlatformExtensions
                     url.DisplayText = "ServiceControl Error";
                 })
                 .WithRunModeArgs()
+                .WithStorageSettings()
                 .WithHttpHealthCheck("api/configuration", endpointName: ServiceControlErrorInstanceResource.HttpEndpointName);
             return errorInstance
                 .WithLicense(platform)
