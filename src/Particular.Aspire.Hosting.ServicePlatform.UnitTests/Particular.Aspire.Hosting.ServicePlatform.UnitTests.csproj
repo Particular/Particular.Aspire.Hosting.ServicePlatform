@@ -31,5 +31,9 @@
     <PackageReference Include="PublicApiGenerator" Version="11.5.4" />
   </ItemGroup>
 
+  <ItemGroup Label="Direct references to transitive dependencies to avoid versions with CVE">
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+
 </Project>
 
